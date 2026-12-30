@@ -350,7 +350,7 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
 
         return MenuSignature(
             playSessionID: item?.playSessionID,
-            canControl: mediaSession.canControlPlayback,
+            canControl: mediaSession.can(.controlPlayback),
             audio: item?.audioStreams.compactMap(\.index) ?? [],
             selectedAudio: item?.selectedAudioStreamIndex,
             subtitles: item?.subtitleStreams.compactMap(\.index) ?? [],
@@ -492,7 +492,7 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
         if bitrates.isNotEmpty {
             let actions = bitrates.map { bitrate in
                 UIAction(
-                    title: bitrate.displayTitle,
+                    title: Self.bitrateTitle(bitrate),
                     state: bitrate == item.configuration.requestedBitrate ? .on : .off
                 ) { [weak self] _ in
                     guard let self, bitrate != mediaSession.playbackItem?.configuration.requestedBitrate else { return }
@@ -507,7 +507,7 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
         if item.baseItem.mediaType == .video {
             let actions = PlaybackResolution.allCases.map { resolution in
                 UIAction(
-                    title: resolution.displayTitle,
+                    title: resolution == .max ? L10n.maximum : "\(resolution.rawValue)p",
                     state: resolution == item.configuration.maxResolution ? .on : .off
                 ) { [weak self] _ in
                     guard let self, resolution != mediaSession.playbackItem?.configuration.maxResolution else { return }
@@ -528,16 +528,23 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
         )
     }
 
+    private static func bitrateTitle(_ bitrate: PlaybackBitrate) -> String {
+        switch bitrate {
+        case .auto:
+            L10n.auto
+        case .max:
+            L10n.maximum
+        default:
+            bitrate.rawValue.formatted(.bitRate)
+        }
+    }
+
     // MARK: - Contextual actions
 
     private static let nextItemLeadTime: Duration = .seconds(30)
 
     private func updateContextualActions() {
         var actions: [(id: String, action: UIAction)] = []
-
-        if let skip = skipSegmentAction() {
-            actions.append(skip)
-        }
 
         if let next = nextItemAction() {
             actions.append(next)
@@ -550,40 +557,6 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
         playerViewController.contextualActions = actions.map(\.action)
     }
 
-    private func skipSegmentAction() -> (id: String, action: UIAction)? {
-        guard let item = mediaSession.playbackItem,
-              let observer = item.segments,
-              mediaSession.state == .playback,
-              mediaSession.canSeek,
-              !mediaSession.isSeeking else { return nil }
-
-        let position = mediaSession.seconds
-        let duration = mediaSession.playbackState.duration ?? mediaSession.item.runtime
-
-        guard let segment = observer.segments.first(where: { $0.skipTarget(at: position, duration: duration) != nil }) else { return nil }
-
-        // Credits roll into the next item instead when one is queued.
-        if segment.type == .outro, mediaSession.queue?.nextItem != nil {
-            return nil
-        }
-
-        let title = segment.type == .intro ? L10n.skipIntro : L10n.skipCredits
-
-        let action = UIAction(title: title, image: UIImage(systemName: "forward.end.fill")) { [weak self] _ in
-            guard let self,
-                  mediaSession.state == .playback,
-                  mediaSession.canSeek,
-                  let target = segment.skipTarget(
-                      at: mediaSession.seconds,
-                      duration: mediaSession.playbackState.duration ?? mediaSession.item.runtime
-                  ) else { return }
-
-            mediaSession.seek(to: target)
-        }
-
-        return ("segment:\(segment.id)", action)
-    }
-
     private func nextItemAction() -> (id: String, action: UIAction)? {
         guard let next = mediaSession.queue?.nextItem,
               mediaSession.state == .playback,
@@ -591,11 +564,7 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
               duration > .zero else { return nil }
 
         let position = mediaSession.seconds
-        let isInCredits = mediaSession.playbackItem?.segments?.segments.contains {
-            $0.type == .outro && position >= $0.start && position < $0.end
-        } == true
-
-        guard isInCredits || duration - position <= Self.nextItemLeadTime else { return nil }
+        guard duration - position <= Self.nextItemLeadTime else { return nil }
 
         let title = next.item.type == .episode ? L10n.nextEpisode : L10n.nextItem
 
@@ -684,7 +653,7 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
 
             let title = AVMutableMetadataItem()
             title.identifier = .commonIdentifierTitle
-            title.value = chapter.displayTitle as NSString
+            title.value = (chapter.chapterInfo.name ?? .emptyDash) as NSString
             title.extendedLanguageTag = "und"
             metadata.append(title)
 
@@ -722,7 +691,7 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
 
     /// Keeps Jellyfin's track configuration in sync when a system menu changes the selection.
     private func syncSystemSelection(_ option: AVMediaSelectionOption?, in group: AVMediaSelectionGroup) {
-        guard let item = mediaSession.playbackItem, item.canSelectTracks else { return }
+        guard let item = mediaSession.playbackItem, mediaSession.can(.controlPlayback) else { return }
 
         let isAudio = group.options.contains { $0.hasMediaCharacteristic(.audible) }
         let streams = isAudio ? item.audioStreams : item.subtitleStreams
