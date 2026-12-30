@@ -400,13 +400,15 @@ final class MediaSession {
         }
 
         if let menuItem,
-           menuItem.baseItem.id == intent.item.id,
+           let itemID = menuItem.baseItem.id,
+           itemID == intent.item.id,
            let sourceID = intent.configuration.mediaSourceID,
-           sourceID != currentIntent().configuration.mediaSourceID,
            isChangingStream || can(.controlPlayback) {
             // A version choice resets that source's track indices and offsets, but does not
             // discard quality changes already requested for the same item.
             var nextIntent = currentIntent()
+            guard sourceID != nextIntent.configuration.mediaSourceID else { return nil }
+
             nextIntent.configuration.selectMediaSource(id: sourceID)
             return replaceStream(with: nextIntent, replacing: menuItem)
         }
@@ -1102,8 +1104,10 @@ final class MediaSession {
         else { return }
 
         var intent = currentIntent()
-        guard (audio != nil && audio != intent.configuration.audioStreamIndex)
-            || (subtitle != nil && subtitle != intent.configuration.subtitleStreamIndex) else { return }
+        // The last installed menu's Jellyfin indices only identify tracks on that source.
+        guard intent.configuration.mediaSourceID == menuItem.configuration.mediaSourceID,
+              (audio != nil && audio != intent.configuration.audioStreamIndex)
+              || (subtitle != nil && subtitle != intent.configuration.subtitleStreamIndex) else { return }
 
         intent.configuration.selectTracks(audio: audio, subtitle: subtitle)
         replaceStream(with: intent, replacing: menuItem)
