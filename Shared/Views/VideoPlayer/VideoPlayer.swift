@@ -69,16 +69,20 @@ struct VideoPlayer: View {
         } playbackControls: {
             PlaybackControls()
         }
+        .modifier(VideoPlayerCommandsModifier(viewState: viewState, mediaSession: mediaSession))
         .onAppear {
             if mediaSession.player == nil, mediaSession.state != .stopped {
                 mediaSession.attach(player: Defaults[.VideoPlayer.mediaPlayerType].makePlayer())
             }
         }
-        .prefersStatusBarHidden(UIDevice.isPad || !viewState.isPresentingControls)
+        .prefersStatusBarHidden(!viewState.isPresentingControls)
         .onChange(of: mediaSession.commandError, initial: true) { _, message in
             guard let message else { return }
 
             viewState.toastProxy.present(message, systemName: "exclamationmark.triangle")
+        }
+        .onReceive(mediaSession.playbackItem?.didSkipMediaSegment ?? .init()) { type in
+            viewState.toastProxy.present(L10n.skippedSegment(type.displayTitle), systemName: "forward.end.fill")
         }
         .onChange(of: mediaPlayerManager.sleepTimer.deadline) { oldDeadline, newDeadline in
             guard Defaults[.VideoPlayer.sleepTimerAction] == .pause && newDeadline == nil,

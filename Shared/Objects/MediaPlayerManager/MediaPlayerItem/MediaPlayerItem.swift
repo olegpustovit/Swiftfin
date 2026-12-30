@@ -30,7 +30,6 @@ final class MediaPlayerItem {
                 mediaPreferences = nil
                 replaySubtitles = nil
                 temporarySubtitleTracks = nil
-                segmentObservation = nil
                 segments = nil
                 temporaryFiles.remove()
             } else if oldValue == nil, let previewImageProvider {
@@ -39,16 +38,22 @@ final class MediaPlayerItem {
         }
     }
 
+    var currentMediaSession: MediaSession? {
+        guard let mediaSession, mediaSession.playbackItem === self else { return nil }
+
+        return mediaSession
+    }
+
     let mediaSource: MediaSourceInfo
     let playSessionID: String
     private let runtimeTicks: Int?
 
     var configuration: MediaPlaybackConfiguration
-    private(set) var segments: MediaSegmentObserver?
+    let didSkipMediaSegment = PassthroughSubject<MediaSegmentType, Never>()
+    let overlayActions: VideoPlayerOverlayActionStore
 
     @ObservationIgnored
-    private var segmentObservation: AnyCancellable?
-
+    private var segments: MediaSegmentObserver?
     @ObservationIgnored
     private(set) var mediaPreferences: MediaPlayerItemPreferences?
     @ObservationIgnored
@@ -101,6 +106,12 @@ final class MediaPlayerItem {
         }
     }
 
+    var runtime: Duration? {
+        guard let runtimeTicks else { return sharedItem.snapshot.runtime }
+
+        return runtimeTicks > 0 ? .ticks(runtimeTicks) : nil
+    }
+
     /// Applies local playback overrides to the latest shared metadata
     var baseItem: BaseItemDto {
         var value = sharedItem.snapshot
@@ -136,6 +147,7 @@ final class MediaPlayerItem {
 
         self.sharedItem = SharedBaseItem(wrappedValue: baseItem).entry
         self.configuration = configuration
+        self.overlayActions = VideoPlayerOverlayActionStore(itemID: baseItem.id, resuming: configuration.segmentHistory)
         self.runtimeTicks = mediaSource.runTimeTicks ?? baseItem.runTimeTicks
         self.mediaSource = mediaSource
         self.playSessionID = playSessionID
@@ -164,6 +176,7 @@ final class MediaPlayerItem {
             for: isTranscoding ? .transcode : .directPlay,
             selectedAudioStreamIndex: audioStreamIndex
         )
+        self.configuration.segmentHistory = overlayActions.segmentHistory
 
         if !secondarySubtitleStreams.contains(where: { $0.index == configuration.secondarySubtitleStreamIndex }) {
             self.configuration.selectTracks(secondary: -1, preservingPreferences: true)
@@ -175,13 +188,9 @@ final class MediaPlayerItem {
 
     /// Begin observations after the mediaSession has completed installation.
     func activate() {
-        guard let mediaSession, mediaSession.playbackItem === self else { return }
+        guard let mediaSession = currentMediaSession else { return }
 
-        if baseItem.mediaType != .audio {
-            let segments = MediaSegmentObserver()
-            self.segments = segments
-            segmentObservation = segments.observe(mediaSession)
-        }
+        segments = MediaSegmentObserver(item: self)
 
         if baseItem.mediaType != .audio, subtitleStreams.isNotEmpty {
             replaySubtitles = MediaPlayerItemReplaySubtitles(item: self, events: mediaSession.playbackEvents)
@@ -196,10 +205,6 @@ final class MediaPlayerItem {
         PlaybackIntent(item: baseItem, configuration: with(configuration) {
             $0.startSeconds = max(.zero, position)
         })
-    }
-
-    var canSelectTracks: Bool {
-        mediaSession?.playbackItem === self && mediaSession?.canControlPlayback == true
     }
 
     /// Decides whether a track change can be performed by the player in place, or whether the server must produce a new stream.
@@ -295,7 +300,7 @@ final class MediaPlayerItem {
 
     /// Makes a requested sidecar available without changing persistent or temporary choices.
     func prepareSubtitle(at index: Int) async -> Bool {
-        guard !Task.isCancelled, mediaSession?.playbackItem === self else {
+        guard !Task.isCancelled, currentMediaSession != nil else {
             return false
         }
 

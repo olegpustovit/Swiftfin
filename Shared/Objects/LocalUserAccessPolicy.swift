@@ -6,13 +6,15 @@
 // Copyright (c) 2026 Jellyfin & Jellyfin Contributors
 //
 
+import SwiftUI
+
 enum LocalUserAccessPolicy: String, CaseIterable, Codable, Displayable {
 
     case none
     case requireDeviceAuthentication
     case requirePin
 
-    var displayTitle: String {
+    var displayText: Text {
         switch self {
         case .none:
             L10n.none
@@ -44,7 +46,7 @@ enum LocalUserAccessPolicy: String, CaseIterable, Codable, Displayable {
     }
 }
 
-protocol EvaluatedLocalUserAccessPolicy {}
+protocol EvaluatedLocalUserAccessPolicy: Sendable {}
 
 struct PinEvaluatedUserAccessPolicy: EvaluatedLocalUserAccessPolicy {
 

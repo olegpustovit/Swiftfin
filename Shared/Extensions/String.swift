@@ -11,10 +11,12 @@ import CryptoKit
 import Foundation
 import SwiftUI
 
-extension String: Displayable {
+extension String: Displayable {}
 
-    var displayTitle: String {
-        self
+extension String {
+
+    var displayText: Text {
+        Text(verbatim: self)
     }
 }
 
@@ -55,7 +57,7 @@ private struct StringLibraryListElement: View {
             action?()
         } label: {
             HStack {
-                Text(value.displayTitle)
+                value.displayText
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -249,7 +251,7 @@ extension String? {
 extension CharacterSet {
 
     /// Character that appears on tvOS with voice input
-    static var objectReplacement: CharacterSet = .init(charactersIn: "\u{fffc}")
+    static let objectReplacement: CharacterSet = .init(charactersIn: "\u{fffc}")
 }
 
 extension StringProtocol {

@@ -7,7 +7,6 @@
 //
 
 import Defaults
-import Foundation
 import JellyfinAPI
 
 /// The playback options carried from a request through resolution and the lifetime of its item.
@@ -39,8 +38,7 @@ struct MediaPlaybackConfiguration {
     var secondarySubtitleOffset: Duration = .zero
     var disabledSubtitleTracks: SubtitleTrackSelection?
     var continuation: MediaPlaybackContinuation?
-
-    init() {}
+    var segmentHistory: VideoPlayerOverlayActionStore.SegmentHistory?
 
     func mediaSource(in item: BaseItemDto) -> MediaSourceInfo? {
         if let mediaSourceID {
@@ -108,6 +106,11 @@ struct MediaPlaybackConfiguration {
         secondarySubtitleOffset = .zero
         disabledSubtitleTracks = nil
         continuation = nil
+        segmentHistory = nil
+    }
+
+    func startPosition(for item: BaseItemDto) -> Duration {
+        max(.zero, startSeconds ?? ((item.startSeconds ?? .zero) - resumeOffset))
     }
 
     /// Resolve choices before the server negotiates audio and burned-in subtitles.
@@ -117,7 +120,7 @@ struct MediaPlaybackConfiguration {
         profile: PlaybackProfile,
         preferences: MediaPlaybackPreferences = .current
     ) {
-        startSeconds = max(.zero, startSeconds ?? ((item.startSeconds ?? .zero) - resumeOffset))
+        startSeconds = startPosition(for: item)
 
         if let continued = continuation?.selection(for: item, in: source) {
             selectTracks(

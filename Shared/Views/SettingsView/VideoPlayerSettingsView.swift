@@ -30,6 +30,12 @@ struct VideoPlayerSettingsView: View {
     private var jumpBackwardLength
     @Default(.VideoPlayer.jumpForwardInterval)
     private var jumpForwardLength
+    #if os(tvOS)
+    @Default(.VideoPlayer.holdLeftSpeed)
+    private var holdLeftSpeed
+    @Default(.VideoPlayer.holdRightSpeed)
+    private var holdRightSpeed
+    #endif
     @Default(.VideoPlayer.barActionButtons)
     private var barActionButtons
     @Default(.VideoPlayer.menuActionButtons)
@@ -65,6 +71,8 @@ struct VideoPlayerSettingsView: View {
     #if os(iOS)
     @Default(.VideoPlayer.Transition.automaticPictureInPicture)
     private var automaticPictureInPicture
+    @Default(.VideoPlayer.startInLandscape)
+    private var startInLandscape
     #endif
 
     // MARK: - Timestamp Defaults
@@ -75,13 +83,8 @@ struct VideoPlayerSettingsView: View {
     @Router
     private var router
 
-    @StateObject
-    private var viewModel: ServerUserAdminViewModel
-
-    init() {
-        _viewModel =
-            StateObject(wrappedValue: ServerUserAdminViewModel(user: Container.shared.currentUserSession()?.userData ?? UserDto()))
-    }
+    @State
+    private var viewModel = ServerUserAdminViewModel(user: Container.shared.currentUserSession()?.userData ?? UserDto())
 
     private func updateConfiguration(_ modify: (inout UserConfiguration) -> Void) {
         guard viewModel.user.id != nil, var configuration = viewModel.user.configuration else { return }
@@ -94,7 +97,7 @@ struct VideoPlayerSettingsView: View {
 
     @ContentBuilder
     var body: some View {
-        Form(systemImage: "tv") {
+        Form(L10n.videoPlayer.localizedCapitalized, systemImage: "tv") {
             playbackSettings
 
             #if os(iOS)
@@ -107,6 +110,8 @@ struct VideoPlayerSettingsView: View {
 
             sleepTimerSettings
 
+            mediaSegmentSettings
+
             sliderSettings
 
             supplementSettings
@@ -116,16 +121,13 @@ struct VideoPlayerSettingsView: View {
             audioSettings
 
             subtitleSettings
-        }
-        .onFirstAppear {
-            viewModel.refresh()
-        }
-        .toolbarTitleDisplayMode(.inline)
-        .navigationTitle(L10n.videoPlayer.localizedCapitalized)
-        .topBarTrailing {
+        } toolbar: {
             if viewModel.background.is(.updating) || viewModel.background.is(.refreshing) {
                 ProgressView()
             }
+        }
+        .onFirstAppear {
+            viewModel.refresh()
         }
     }
 
@@ -151,6 +153,10 @@ struct VideoPlayerSettingsView: View {
 
             #if os(iOS)
             Toggle(L10n.automaticPictureInPicture, isOn: $automaticPictureInPicture)
+
+            if UIDevice.isPhone {
+                Toggle(L10n.startInLandscape, isOn: $startInLandscape)
+            }
             #endif
         }
     }
@@ -192,6 +198,19 @@ struct VideoPlayerSettingsView: View {
         }
     }
 
+    #if os(tvOS)
+    @ContentBuilder
+    private func holdSpeedPicker(title: String, selection: Binding<Double>) -> some View {
+        ListRowMenu(title, subtitle: selection.wrappedValue.formatted(.playbackRate)) {
+            Picker(title, selection: selection) {
+                ForEach([1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5], id: \.self) { rate in
+                    Text(rate, format: .playbackRate)
+                }
+            }
+        }
+    }
+    #endif
+
     @ContentBuilder
     private var buttonSettings: some View {
         Section(L10n.buttons) {
@@ -205,24 +224,20 @@ struct VideoPlayerSettingsView: View {
                 selection: $jumpForwardLength
             )
 
+            #if os(tvOS)
+            holdSpeedPicker(title: L10n.holdLeftSpeed, selection: $holdLeftSpeed)
+            holdSpeedPicker(title: L10n.holdRightSpeed, selection: $holdRightSpeed)
+            #endif
+
             ChevronButton(L10n.barButtons) {
-                router.route(to: .actionBarButtonSelector(
-                    selectedButtonsBinding: $barActionButtons
-                ))
+                router.route(to: .actionBarButtonSelector(selection: $barActionButtons))
             }
 
             ChevronButton(L10n.menuButtons) {
-                router.route(to: .actionMenuButtonSelector(
-                    selectedButtonsBinding: $menuActionButtons
-                ))
+                router.route(to: .actionMenuButtonSelector(selection: $menuActionButtons))
             }
         }
-        .onChange(of: barActionButtons) {
-            let enabled = barActionButtons.contains(.autoPlay) || menuActionButtons.contains(.autoPlay)
-            updateConfiguration { $0.enableNextEpisodeAutoPlay = enabled }
-        }
-        .onChange(of: menuActionButtons) {
-            let enabled = menuActionButtons.contains(.autoPlay) || barActionButtons.contains(.autoPlay)
+        .onChange(of: barActionButtons.contains(.autoPlay) || menuActionButtons.contains(.autoPlay)) { _, enabled in
             updateConfiguration { $0.enableNextEpisodeAutoPlay = enabled }
         }
     }
@@ -232,11 +247,8 @@ struct VideoPlayerSettingsView: View {
     @ContentBuilder
     private var resumeSettings: some View {
         Section {
-            Stepper(L10n.resumeOffset, value: $resumeOffset, in: 0 ... 30, step: 1) {
-                LabeledContent(L10n.resumeOffset) {
-                    Text(resumeOffset, format: SecondFormatter())
-                        .foregroundStyle(.secondary)
-                }
+            Stepper(L10n.resumeOffset, value: $resumeOffset, in: 0 ... 30) {
+                Text(Duration.seconds($0), format: .units(allowed: [.seconds], width: .narrow))
             }
 
             Toggle(L10n.autoPlay, isOn: Binding(
@@ -258,6 +270,17 @@ struct VideoPlayerSettingsView: View {
     private var sleepTimerSettings: some View {
         Section(L10n.sleepTimer) {
             PlatformPicker(L10n.whenTimerEnds, selection: $sleepTimerAction)
+        }
+    }
+
+    // MARK: - Media Segment Settings
+
+    @ContentBuilder
+    private var mediaSegmentSettings: some View {
+        Section(L10n.mediaSegments) {
+            ChevronButton(L10n.mediaSegments) {
+                router.route(to: .mediaSegmentSettings)
+            }
         }
     }
 
@@ -295,9 +318,7 @@ struct VideoPlayerSettingsView: View {
     private var supplementSettings: some View {
         Section(L10n.supplements) {
             ChevronButton(L10n.supplements) {
-                router.route(to: .supplementSelector(
-                    selectedSupplementsBinding: $supplements
-                ))
+                router.route(to: .supplementSelector(selection: $supplements))
             }
         }
     }
@@ -383,27 +404,27 @@ struct VideoPlayerSettingsView: View {
             Text(L10n.forceSubtitleBurnInMessage)
         } learnMore: {
             LabeledContent(
-                SubtitlePlaybackMode.default.displayTitle,
+                SubtitlePlaybackMode.default,
                 value: SubtitlePlaybackMode.default.description
             )
 
             LabeledContent(
-                SubtitlePlaybackMode.always.displayTitle,
+                SubtitlePlaybackMode.always,
                 value: SubtitlePlaybackMode.always.description
             )
 
             LabeledContent(
-                SubtitlePlaybackMode.onlyForced.displayTitle,
+                SubtitlePlaybackMode.onlyForced,
                 value: SubtitlePlaybackMode.onlyForced.description
             )
 
             LabeledContent(
-                SubtitlePlaybackMode.none.displayTitle,
+                SubtitlePlaybackMode.none,
                 value: SubtitlePlaybackMode.none.description
             )
 
             LabeledContent(
-                SubtitlePlaybackMode.smart.displayTitle,
+                SubtitlePlaybackMode.smart,
                 value: SubtitlePlaybackMode.smart.description
             )
         }

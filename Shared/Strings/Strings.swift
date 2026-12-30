@@ -148,6 +148,8 @@ internal enum L10n {
   internal static let artists = L10n.tr("Localizable", "artists", fallback: "Artists")
   /// Ascending
   internal static let ascending = L10n.tr("Localizable", "ascending", fallback: "Ascending")
+  /// Ask
+  internal static let ask = L10n.tr("Localizable", "ask", fallback: "Ask")
   /// As many as possible
   internal static let asManyAsPossible = L10n.tr("Localizable", "asManyAsPossible", fallback: "As many as possible")
   /// Aspect fill
@@ -360,6 +362,8 @@ internal enum L10n {
   internal static func columnsWithCount(_ p1: Any) -> String {
     return L10n.tr("Localizable", "columnsWithCount", String(describing: p1), fallback: "Columns: %@")
   }
+  /// Commercial
+  internal static let commercial = L10n.tr("Localizable", "commercial", fallback: "Commercial")
   /// Community
   internal static let community = L10n.tr("Localizable", "community", fallback: "Community")
   /// Community rating
@@ -618,6 +622,8 @@ internal enum L10n {
   internal static let discImageDescription = L10n.tr("Localizable", "discImageDescription", fallback: "Square disc art representing physical media like CDs, DVDs, or Blu-rays. Commonly used for music albums and movie collections.")
   /// Disclaimer
   internal static let disclaimer = L10n.tr("Localizable", "disclaimer", fallback: "Disclaimer")
+  /// Disc playback may not work
+  internal static let discPlaybackWarning = L10n.tr("Localizable", "discPlaybackWarning", fallback: "Disc playback may not work")
   /// Dismiss
   internal static let dismiss = L10n.tr("Localizable", "dismiss", fallback: "Dismiss")
   /// Display order
@@ -722,6 +728,8 @@ internal enum L10n {
   internal static func everyInterval(_ p1: Any) -> String {
     return L10n.tr("Localizable", "everyInterval", String(describing: p1), fallback: "Every %1$@")
   }
+  /// Every time
+  internal static let everyTime = L10n.tr("Localizable", "everyTime", fallback: "Every time")
   /// Executed
   internal static let executed = L10n.tr("Localizable", "executed", fallback: "Executed")
   /// Existing items
@@ -836,6 +844,10 @@ internal enum L10n {
   internal static let hint = L10n.tr("Localizable", "hint", fallback: "Hint")
   /// History
   internal static let history = L10n.tr("Localizable", "history", fallback: "History")
+  /// Hold left to rewind
+  internal static let holdLeftSpeed = L10n.tr("Localizable", "holdLeftSpeed", fallback: "Hold left to rewind")
+  /// Hold right to fast forward
+  internal static let holdRightSpeed = L10n.tr("Localizable", "holdRightSpeed", fallback: "Hold right to fast forward")
   /// Home
   internal static let home = L10n.tr("Localizable", "home", fallback: "Home")
   /// Horizontal pan
@@ -896,6 +908,8 @@ internal enum L10n {
   internal static let interval = L10n.tr("Localizable", "interval", fallback: "Interval")
   /// Interview
   internal static let interview = L10n.tr("Localizable", "interview", fallback: "Interview")
+  /// Intro
+  internal static let intro = L10n.tr("Localizable", "intro", fallback: "Intro")
   /// Invalid Dolby Vision
   internal static let invalidDolbyVision = L10n.tr("Localizable", "invalidDolbyVision", fallback: "Invalid Dolby Vision")
   /// Invalid format
@@ -1066,6 +1080,10 @@ internal enum L10n {
   internal static let maxParentalRating = L10n.tr("Localizable", "maxParentalRating", fallback: "Maximum parental rating")
   /// Content with a higher rating will be hidden from this user.
   internal static let maxParentalRatingDescription = L10n.tr("Localizable", "maxParentalRatingDescription", fallback: "Content with a higher rating will be hidden from this user.")
+  /// %1$@ per second - Spoken bitrate. The argument is a measurement such as 8 megabits.
+  internal static func measurementPerSecond(_ p1: Any) -> String {
+    return L10n.tr("Localizable", "measurementPerSecond", String(describing: p1), fallback: "%1$@ per second")
+  }
   /// Media
   internal static let media = L10n.tr("Localizable", "media", fallback: "Media")
   /// Media access
@@ -1076,6 +1094,18 @@ internal enum L10n {
   internal static let mediaDownloads = L10n.tr("Localizable", "mediaDownloads", fallback: "Media downloads")
   /// Media playback
   internal static let mediaPlayback = L10n.tr("Localizable", "mediaPlayback", fallback: "Media playback")
+  /// Show a skip button.
+  internal static let mediaSegmentAskDescription = L10n.tr("Localizable", "mediaSegmentAskDescription", fallback: "Show a skip button.")
+  /// Offer or skip a segment every time it plays.
+  internal static let mediaSegmentEveryTimeDescription = L10n.tr("Localizable", "mediaSegmentEveryTimeDescription", fallback: "Offer or skip a segment every time it plays.")
+  /// Ignore the segment.
+  internal static let mediaSegmentOffDescription = L10n.tr("Localizable", "mediaSegmentOffDescription", fallback: "Ignore the segment.")
+  /// Offer or skip each segment once per item.
+  internal static let mediaSegmentOnceDescription = L10n.tr("Localizable", "mediaSegmentOnceDescription", fallback: "Offer or skip each segment once per item.")
+  /// Media segments
+  internal static let mediaSegments = L10n.tr("Localizable", "mediaSegments", fallback: "Media segments")
+  /// Skip automatically after the delay.
+  internal static let mediaSegmentSkipDescription = L10n.tr("Localizable", "mediaSegmentSkipDescription", fallback: "Skip automatically after the delay.")
   /// Mbps
   internal static let megabitsPerSecond = L10n.tr("Localizable", "megabitsPerSecond", fallback: "Mbps")
   /// Menu
@@ -1190,8 +1220,12 @@ internal enum L10n {
   internal static let noPublicUsers = L10n.tr("Localizable", "noPublicUsers", fallback: "No public users")
   /// No results
   internal static let noResults = L10n.tr("Localizable", "noResults", fallback: "No results")
+  /// Normal speed
+  internal static let normalPlaybackSpeed = L10n.tr("Localizable", "normalPlaybackSpeed", fallback: "Normal speed")
   /// No runtime limit
   internal static let noRuntimeLimit = L10n.tr("Localizable", "noRuntimeLimit", fallback: "No runtime limit")
+  /// Notice
+  internal static let notice = L10n.tr("Localizable", "notice", fallback: "Notice")
   /// Not supported
   internal static let notSupported = L10n.tr("Localizable", "notSupported", fallback: "Not supported")
   /// Now Playing
@@ -1206,6 +1240,8 @@ internal enum L10n {
   internal static let on = L10n.tr("Localizable", "on", fallback: "On")
   /// On application startup
   internal static let onApplicationStartup = L10n.tr("Localizable", "onApplicationStartup", fallback: "On application startup")
+  /// Once
+  internal static let once = L10n.tr("Localizable", "once", fallback: "Once")
   /// One channel
   internal static let oneChannel = L10n.tr("Localizable", "oneChannel", fallback: "One channel")
   /// Only forced
@@ -1236,6 +1272,8 @@ internal enum L10n {
   internal static let originalTitle = L10n.tr("Localizable", "originalTitle", fallback: "Original title")
   /// Other
   internal static let other = L10n.tr("Localizable", "other", fallback: "Other")
+  /// Outro
+  internal static let outro = L10n.tr("Localizable", "outro", fallback: "Outro")
   /// Overview
   internal static let overview = L10n.tr("Localizable", "overview", fallback: "Overview")
   /// Packet Length
@@ -1294,6 +1332,10 @@ internal enum L10n {
   internal static let pin = L10n.tr("Localizable", "pin", fallback: "Pin")
   /// Pinch
   internal static let pinch = L10n.tr("Localizable", "pinch", fallback: "Pinch")
+  /// %1$@ by %2$@ pixels - Spoken image or video dimensions, width followed by height.
+  internal static func pixelDimensions(_ p1: Any, _ p2: Any) -> String {
+    return L10n.tr("Localizable", "pixelDimensions", String(describing: p1), String(describing: p2), fallback: "%1$@ by %2$@ pixels")
+  }
   /// Pixel format
   internal static let pixelFormat = L10n.tr("Localizable", "pixelFormat", fallback: "Pixel format")
   /// Play
@@ -1316,6 +1358,10 @@ internal enum L10n {
   internal static let playbackQualityDescription = L10n.tr("Localizable", "playbackQualityDescription", fallback: "Force media from the server to transcode if it exceeds the selected resolution or bitrate.")
   /// Playback speed
   internal static let playbackSpeed = L10n.tr("Localizable", "playbackSpeed", fallback: "Playback speed")
+  /// %@ times normal speed - Spoken playback speed relative to normal speed.
+  internal static func playbackSpeedMultiplier(_ p1: Any) -> String {
+    return L10n.tr("Localizable", "playbackSpeedMultiplier", String(describing: p1), fallback: "%@ times normal speed")
+  }
   /// Play count
   internal static let playCount = L10n.tr("Localizable", "playCount", fallback: "Play count")
   /// Play default
@@ -1486,6 +1532,8 @@ internal enum L10n {
   internal static let ratings = L10n.tr("Localizable", "ratings", fallback: "Ratings")
   /// Real Frame Rate
   internal static let realFrameRate = L10n.tr("Localizable", "realFrameRate", fallback: "Real Frame Rate")
+  /// Recap
+  internal static let recap = L10n.tr("Localizable", "recap", fallback: "Recap")
   /// Recently added
   internal static let recentlyAdded = L10n.tr("Localizable", "recentlyAdded", fallback: "Recently added")
   /// Recently played
@@ -1544,6 +1592,8 @@ internal enum L10n {
   internal static let remux = L10n.tr("Localizable", "remux", fallback: "Remux")
   /// Reorder
   internal static let reorder = L10n.tr("Localizable", "reorder", fallback: "Reorder")
+  /// Repeat
+  internal static let `repeat` = L10n.tr("Localizable", "repeat", fallback: "Repeat")
   /// Replace
   internal static let replace = L10n.tr("Localizable", "replace", fallback: "Replace")
   /// Replace all metadata
@@ -1766,16 +1816,28 @@ internal enum L10n {
   internal static let skip = L10n.tr("Localizable", "skip", fallback: "Skip")
   /// Skip Credits
   internal static let skipCredits = L10n.tr("Localizable", "skipCredits", fallback: "Skip Credits")
-  /// Skip duplicates
-  internal static let skipDuplicates = L10n.tr("Localizable", "skipDuplicates", fallback: "Skip duplicates")
   /// Skip Intro
   internal static let skipIntro = L10n.tr("Localizable", "skipIntro", fallback: "Skip Intro")
+  /// Skip delay
+  internal static let skipDelay = L10n.tr("Localizable", "skipDelay", fallback: "Skip delay")
+  /// Time to wait before skipping automatically.
+  internal static let skipDelayDescription = L10n.tr("Localizable", "skipDelayDescription", fallback: "Time to wait before skipping automatically.")
+  /// Skip duplicates
+  internal static let skipDuplicates = L10n.tr("Localizable", "skipDuplicates", fallback: "Skip duplicates")
+  /// Skipped %1$@
+  internal static func skippedSegment(_ p1: Any) -> String {
+    return L10n.tr("Localizable", "skippedSegment", String(describing: p1), fallback: "Skipped %1$@")
+  }
   /// Sleeps at %1$@
   internal static func sleepsAtTime(_ p1: Any) -> String {
     return L10n.tr("Localizable", "sleepsAtTime", String(describing: p1), fallback: "Sleeps at %1$@")
   }
   /// Sleep timer
   internal static let sleepTimer = L10n.tr("Localizable", "sleepTimer", fallback: "Sleep timer")
+  /// Sleeps at %1$@ on %2$@ - Sleep timer deadline on another day. The arguments are the clock time and the weekday.
+  internal static func sleepTimerDeadlineOnDay(_ p1: Any, _ p2: Any) -> String {
+    return L10n.tr("Localizable", "sleepTimerDeadlineOnDay", String(describing: p1), String(describing: p2), fallback: "Sleeps at %1$@ on %2$@")
+  }
   /// Slider
   internal static let slider = L10n.tr("Localizable", "slider", fallback: "Slider")
   /// Slow scrub
@@ -1806,6 +1868,14 @@ internal enum L10n {
   internal static let splashscreenFooter = L10n.tr("Localizable", "splashscreenFooter", fallback: "When all servers are selected, use the splashscreen from a single server or a random server.")
   /// Split
   internal static let split = L10n.tr("Localizable", "split", fallback: "Split")
+  /// %1$@ to %2$@ - Spoken aspect ratio, such as 16 to 9.
+  internal static func spokenAspectRatio(_ p1: Any, _ p2: Any) -> String {
+    return L10n.tr("Localizable", "spokenAspectRatio", String(describing: p1), String(describing: p2), fallback: "%1$@ to %2$@")
+  }
+  /// %1$@ to %2$@ - Spoken start and end times of a program.
+  internal static func spokenProgramTimeRange(_ p1: Any, _ p2: Any) -> String {
+    return L10n.tr("Localizable", "spokenProgramTimeRange", String(describing: p1), String(describing: p2), fallback: "%1$@ to %2$@")
+  }
   /// Sports
   internal static let sports = L10n.tr("Localizable", "sports", fallback: "Sports")
   /// Square
@@ -1814,6 +1884,8 @@ internal enum L10n {
   internal static let start = L10n.tr("Localizable", "start", fallback: "Start")
   /// Start date
   internal static let startDate = L10n.tr("Localizable", "startDate", fallback: "Start date")
+  /// Start in landscape
+  internal static let startInLandscape = L10n.tr("Localizable", "startInLandscape", fallback: "Start in landscape")
   /// Start time
   internal static let startTime = L10n.tr("Localizable", "startTime", fallback: "Start time")
   /// Status
@@ -1998,6 +2070,8 @@ internal enum L10n {
   internal static func unableToOpenTrailerApp(_ p1: Any) -> String {
     return L10n.tr("Localizable", "unableToOpenTrailerApp", String(describing: p1), fallback: "Unable to open trailer in %1$@")
   }
+  /// Unable to rotate
+  internal static let unableToRotate = L10n.tr("Localizable", "unableToRotate", fallback: "Unable to rotate")
   /// Unable to seek. Please try again.
   internal static let unableToSeek = L10n.tr("Localizable", "unableToSeek", fallback: "Unable to seek. Please try again.")
   /// Unaired
@@ -2032,6 +2106,8 @@ internal enum L10n {
   internal static let unreleased = L10n.tr("Localizable", "unreleased", fallback: "Unreleased")
   /// You have unsaved changes. Are you sure you want to discard them?
   internal static let unsavedChangesMessage = L10n.tr("Localizable", "unsavedChangesMessage", fallback: "You have unsaved changes. Are you sure you want to discard them?")
+  /// Jellyfin cannot play DRM encrypted content or other unsupported disc features.
+  internal static let unsupportedDiscPlayback = L10n.tr("Localizable", "unsupportedDiscPlayback", fallback: "Jellyfin cannot play DRM encrypted content or other unsupported disc features.")
   /// Upload file
   internal static let uploadFile = L10n.tr("Localizable", "uploadFile", fallback: "Upload file")
   /// Upload photo
