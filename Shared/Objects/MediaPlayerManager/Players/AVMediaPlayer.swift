@@ -306,9 +306,9 @@ extension AVMediaPlayer {
             queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, isCurrent(playerItem, generation: generation) else { return }
+                guard let self, self.isCurrent(playerItem, generation: generation) else { return }
 
-                updateExternalSubtitleCues()
+                self.updateExternalSubtitleCues()
             }
         }
 
@@ -321,9 +321,9 @@ extension AVMediaPlayer {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 MainActor.assumeIsolated {
-                    guard let self, isCurrent(playerItem, generation: generation) else { return }
+                    guard let self, self.isCurrent(playerItem, generation: generation) else { return }
 
-                    updateExternalSubtitleCues()
+                    self.updateExternalSubtitleCues()
                 }
             }
             .store(in: &playbackObservations)
