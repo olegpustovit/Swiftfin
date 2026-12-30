@@ -27,6 +27,22 @@ This fork of Swiftfin (`appletv-native` branch) focuses on making the tvOS app f
 - Picture in Picture from the native player (disabled to keep the session lifecycle simple).
 - Trickplay thumbnails while scrubbing in the native player (AVKit only uses HLS I-frame playlists, which Jellyfin does not produce).
 
+## Subtitles in the native player
+
+Every library file here is MKV, so `AVPlayer` always plays an HLS remux. Jellyfin's HLS subtitle renditions
+do not work for that:
+
+- The first request for a subtitle extracts it from the whole file, which takes minutes on a large movie.
+  A rendition selected in `AVPlayer` drains the buffer and stalls, and an item that starts with one selected
+  may never become playable.
+- The server writes `X-TIMESTAMP-MAP=MPEGTS:900000` into HLS WebVTT while its fMP4 segments (HEVC) start at 0,
+  so cues show 10 seconds late.
+
+So text subtitles are never part of the stream. The device profile asks for external WebVTT
+(`.../Subtitles/<index>/0/Stream.vtt`), `ExternalSubtitlePresentation` loads and times it beside playback, and
+`ExternalSubtitleOverlay` draws the current cue in `AVPlayerViewController.contentOverlayView`. Playback never
+waits for subtitles, and changing them does not replace the stream.
+
 ## Testing
 
 `Tools/Screenshots/Tests/NativePlaybackTests.swift` drives the app with the Siri Remote on the tvOS Simulator and uses the Jellyfin `/Sessions` API to check what is actually playing:
@@ -37,11 +53,31 @@ This fork of Swiftfin (`appletv-native` branch) focuses on making the tvOS app f
 - leave with Menu: playback stops, resume position saved
 - episodes: **Next Episode** contextual action advances the queue
 
-Run against the local test server (`make setup` creates it in `.testserver/`):
+The playback reliability tests do not trust the server's reports. Test movies encode the frame number at the
+top of the picture and every subtitle cue says when it starts, so the tests read both from the screen (the cue
+through the `externalSubtitleText` accessibility identifier):
+
+- switching subtitles while the server needs 90 s for them: the picture keeps advancing
+- switching audio then: playback resumes within 15 s near the old position
+- HEVC cues appear within 0.5 s of their time, also after a seek and an audio switch
+- 20 rapid track changes end on the last choice
+- forced, full, and external tracks show their own text; off hides it
+
+`Tools/subtitle_proxy.py` sits between the app and the server and holds or fails subtitle responses, standing
+in for the extraction of a large file. It passes everything else through and logs nothing.
+
+The movies are **Sync HEVC** (fMP4) and **Sync AVC** (TS): 8 minutes, English AAC and French AC-3 audio,
+forced and full English plus Spanish SRT, and an external German `.srt`.
+
+Run against the local test server (`make setup` creates it in `.testserver/`; run it again after pulling to
+add new test media):
 
 ```sh
-make test
+make test            # all native player UI tests
+make test-playback   # only the playback reliability tests
 ```
+
+Both start the proxy on port 8097 and remove the app from the simulator first, so it signs in through the proxy.
 
 ## Quick start (macOS)
 
@@ -63,6 +99,7 @@ In the app, connect to `http://localhost:8096` and sign in as `demo` (no passwor
 | `make setup` | One-time toolchain, simulator, and test server setup (safe to re-run) |
 | `make run` | Start the server, build Debug, install and launch in the "Swiftfin Apple TV" simulator |
 | `make test` | Native player UI tests (`NativePlaybackTests`) |
+| `make test-playback` | Only the slow-subtitle, timing, and track switching tests |
 | `make device` | Build Release, sign, install, and launch on a paired Apple TV |
 | `make testflight` | Archive and upload a build to TestFlight |
 | `make server` / `server-stop` / `server-status` / `server-reset` | Manage the test server |
