@@ -18,6 +18,11 @@ import XCTest
 /// - `JF_SERVER` (default `http://localhost:8096`)
 /// - `JF_USER` (default `demo`, must not have a password) - the account the app signs in with
 /// - `JF_ADMIN_USER` / `JF_ADMIN_PASSWORD` (default `tester` / `tester`) - used to read sessions
+///
+/// The playback reliability tests need `JF_SERVER` to be `Tools/subtitle_proxy.py`, which can delay subtitle
+/// responses, and an app that signed in through it. They use the "Sync" movies of `Scripts/testserver.sh`:
+/// the top of the picture encodes the frame number and every subtitle cue says when it starts, so both the
+/// position and the subtitle timing are read from the screen.
 final class NativePlaybackTests: XCTestCase {
 
     private var server: Server!
@@ -150,6 +155,306 @@ final class NativePlaybackTests: XCTestCase {
         try await server.waitForNoSession(id: second.itemID)
     }
 
+    // MARK: - Playback reliability
+
+    @MainActor
+    func testSubtitleSwitchDuringSlowExtractionKeepsPlaying() async throws {
+        try await playSyncMovie("Sync HEVC")
+
+        try await server.configureProxy(subtitleDelay: 90)
+        try chooseFromTransportMenu(L10n.subtitles, option: "Full")
+
+        try await assertKeepsPlaying(for: 100)
+        // The cold extraction is over: the chosen track must have arrived without another selection.
+        try await assertSubtitlesMatchPicture(prefix: "EN 0", timeout: 60)
+    }
+
+    @MainActor
+    func testAudioSwitchDuringSlowExtractionResumes() async throws {
+        try await playSyncMovie("Sync HEVC")
+        let french = try await server.streamIndex(itemNamed: "Sync HEVC", type: "Audio", language: "fr")
+
+        try chooseFromTransportMenu(L10n.subtitles, option: "Full")
+        try await Task.sleep(for: .seconds(8))
+
+        try await server.configureProxy(subtitleDelay: 90)
+        let position = try readPicture()
+        let selected = try chooseFromTransportMenu(L10n.audio, option: "French")
+
+        try await Task.sleep(for: .seconds(max(0, 12 - Date().timeIntervalSince(selected))))
+        let first = try readPicture()
+        try await Task.sleep(for: .seconds(3))
+        let second = try readPicture()
+        attach("After the audio switch")
+
+        XCTAssertGreaterThan(second, first + 1, "Playback did not resume within 15 seconds of the audio switch")
+        XCTAssertGreaterThan(first, position - 10, "Playback resumed before the old position")
+        XCTAssertLessThan(second, position + 30, "Playback resumed past the old position")
+        try await server.waitForSession(named: "Sync HEVC", timeout: 15) { $0.audioStreamIndex == french && !$0.isPaused }
+    }
+
+    @MainActor
+    func testHEVCSubtitlesMatchThePicture() async throws {
+        try await playSyncMovie("Sync HEVC")
+
+        try chooseFromTransportMenu(L10n.subtitles, option: "Full")
+        try await assertSubtitlesMatchPicture(prefix: "EN 0")
+
+        try await seek(itemNamed: "Sync HEVC", to: 200)
+        try await assertSubtitlesMatchPicture(prefix: "EN 0")
+
+        try chooseFromTransportMenu(L10n.audio, option: "French")
+        let french = try await server.streamIndex(itemNamed: "Sync HEVC", type: "Audio", language: "fr")
+        try await server.waitForSession(named: "Sync HEVC", timeout: 60) { $0.audioStreamIndex == french && !$0.isPaused }
+        try await assertSubtitlesMatchPicture(prefix: "EN 0")
+    }
+
+    @MainActor
+    func testRapidTrackChangesEndOnTheLastChoice() async throws {
+        try await playSyncMovie("Sync HEVC")
+        let french = try await server.streamIndex(itemNamed: "Sync HEVC", type: "Audio", language: "fr")
+        let german = try await server.streamIndex(itemNamed: "Sync HEVC", type: "Subtitle", language: "de")
+        // Early changes are made while subtitles are still being "extracted".
+        try await server.configureProxy(subtitleDelay: 20)
+
+        let subtitles = L10n.subtitles
+        let audio = L10n.audio
+        let changes = [
+            (subtitles, "Full"),
+            (audio, "French"),
+            (subtitles, "Forced"),
+            (subtitles, "Spanish"),
+            (audio, "English"),
+            (subtitles, "German"),
+            (subtitles, L10n.off),
+            (audio, "French"),
+            (subtitles, "Full"),
+            (audio, "English"),
+            (audio, "French"),
+            (subtitles, "Spanish"),
+            (subtitles, "Forced"),
+            (audio, "English"),
+            (subtitles, "Full"),
+            (subtitles, L10n.off),
+            (audio, "French"),
+            (audio, "English"),
+            (audio, "French"),
+            (subtitles, "German"),
+        ]
+
+        for (menu, option) in changes {
+            try chooseFromTransportMenu(menu, option: option, isRapid: true)
+        }
+
+        XCUIRemote.shared.press(.menu)
+
+        try await server.waitForSession(named: "Sync HEVC", timeout: 60) {
+            $0.audioStreamIndex == french && $0.subtitleStreamIndex == german && !$0.isPaused
+        }
+        try await assertSubtitlesMatchPicture(prefix: "DE ", timeout: 60)
+        try await assertKeepsPlaying(for: 15)
+
+        // Nothing that was still loading may replace the last choice later.
+        try await server.waitForSession(named: "Sync HEVC", timeout: 5) {
+            $0.audioStreamIndex == french && $0.subtitleStreamIndex == german
+        }
+    }
+
+    @MainActor
+    func testEachSubtitleTrackShowsItsOwnText() async throws {
+        // H.264 in TS segments; the other tests cover HEVC in fMP4.
+        try await playSyncMovie("Sync AVC")
+
+        for (option, prefix) in [("Forced", "EN FORCED "), ("Full", "EN 0"), ("German", "DE "), ("Forced", "EN FORCED ")] {
+            try chooseFromTransportMenu(L10n.subtitles, option: option)
+            try await assertSubtitlesMatchPicture(prefix: prefix)
+            attach("\(option) subtitles")
+        }
+    }
+
+    @MainActor
+    func testSubtitlesOffHidesTheText() async throws {
+        try await playSyncMovie("Sync HEVC")
+
+        try chooseFromTransportMenu(L10n.subtitles, option: "Full")
+        try await assertSubtitlesMatchPicture(prefix: "EN 0")
+
+        try chooseFromTransportMenu(L10n.subtitles, option: L10n.off)
+
+        for _ in 0 ..< 4 {
+            try await Task.sleep(for: .seconds(1.5))
+            XCTAssertNil(subtitleText(), "Subtitle text is still visible after turning subtitles off")
+        }
+
+        attach("Subtitles off")
+        try await assertKeepsPlaying(for: 6)
+    }
+
+    // MARK: - Playback reliability helpers
+
+    @MainActor
+    private func playSyncMovie(_ name: String) async throws {
+        try await server.configureProxy(subtitleDelay: 0)
+        try await server.resetPlayback(itemNamed: name)
+        let requests = try await server.appRequestCount()
+
+        launchSignedIn()
+
+        let requestsAfterLaunch = try await server.appRequestCount()
+        XCTAssertGreaterThan(
+            requestsAfterLaunch,
+            requests,
+            "The app is signed in to another server. Uninstall it from the simulator and run again."
+        )
+
+        robot.media().library("Movies").item(name)
+        robot.play()
+        try await server.waitForSession(named: name) { $0.positionSeconds > 1 && !$0.isPaused }
+    }
+
+    /// The time of the video frame on screen, from the barcode in the test movie.
+    @MainActor
+    private func pictureTime() -> Double? {
+        let width = 160
+        let height = 90
+
+        guard let image = XCUIScreen.main.screenshot().image.cgImage,
+              let context = CGContext(
+                  data: nil,
+                  width: width,
+                  height: height,
+                  bitsPerComponent: 8,
+                  bytesPerRow: width,
+                  space: CGColorSpaceCreateDeviceGray(),
+                  bitmapInfo: CGImageAlphaInfo.none.rawValue
+              ) else { return nil }
+
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+
+        guard let pixels = context.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
+
+        // Centers of the 16 cells: white, black, then the frame number.
+        let cells = (0 ..< 16).map { pixels[5 * width + 5 + 10 * $0] > 127 }
+
+        guard cells[0], !cells[1] else { return nil }
+
+        return Double(cells.dropFirst(2).reduce(0) { $0 * 2 + ($1 ? 1 : 0) }) / 24
+    }
+
+    @MainActor
+    private func readPicture(file: StaticString = #filePath, line: UInt = #line) throws -> Double {
+        guard let time = pictureTime() else {
+            attach("No picture")
+            return try XCTUnwrap(nil, "The test movie is not on screen", file: file, line: line)
+        }
+
+        return time
+    }
+
+    @MainActor
+    private func assertKeepsPlaying(for duration: TimeInterval) async throws {
+        var last = try (date: Date(), time: readPicture())
+        let end = last.date.addingTimeInterval(duration)
+
+        while Date() < end {
+            try await Task.sleep(for: .seconds(3))
+            let current = try (date: Date(), time: readPicture())
+            let elapsed = current.date.timeIntervalSince(last.date)
+
+            if current.time - last.time < elapsed / 2 {
+                attach("Stalled")
+                XCTFail("Playback stalled at \(current.time) s: advanced \(current.time - last.time) s in \(elapsed) s")
+                return
+            }
+
+            last = current
+        }
+    }
+
+    @MainActor
+    private func subtitleText() -> String? {
+        let label = robot.snapshotElements().first { $0.identifier == "externalSubtitleText" }?.label
+
+        return label?.isEmpty == false ? label : nil
+    }
+
+    /// Watches cues change and compares the time each one states with the frames around its appearance.
+    @MainActor
+    private func assertSubtitlesMatchPicture(prefix: String, timeout: TimeInterval = 30) async throws {
+        let tolerance = 0.5
+        let cueDuration = 2.0
+        let deadline = Date().addingTimeInterval(timeout)
+
+        while subtitleText()?.hasPrefix(prefix) != true {
+            guard Date() < deadline else {
+                attach("Expected subtitle text \(prefix)")
+                XCTFail("No subtitle text starting with \"\(prefix)\", visible: \(subtitleText() ?? "none")")
+                return
+            }
+
+            try await Task.sleep(for: .seconds(1))
+        }
+
+        var previous: (before: Double, text: String?)?
+        var transitions = 0
+        let end = Date().addingTimeInterval(20)
+
+        while transitions < 3, Date() < end {
+            let before = try readPicture()
+            let text = subtitleText()
+            let after = try readPicture()
+
+            if let text {
+                XCTAssertTrue(text.hasPrefix(prefix), "Expected \"\(prefix)\" subtitles, got \"\(text)\"")
+                let start = try XCTUnwrap(cueStart(text), "No start time in \"\(text)\"")
+
+                if start - tolerance > after || start + cueDuration + tolerance < before {
+                    attach("Subtitle out of sync")
+                    XCTFail("\"\(text)\" is visible while the picture is at \(before)...\(after) s")
+                }
+
+                // The cue appeared between the previous reading and this one, so its start must be in that span.
+                if let previous, previous.text != text, after - previous.before < cueDuration {
+                    XCTAssertTrue(
+                        (previous.before - tolerance ... after + tolerance).contains(start),
+                        "\"\(text)\" appeared while the picture was at \(previous.before)...\(after) s"
+                    )
+                    transitions += 1
+                }
+            }
+
+            previous = (before, text)
+        }
+
+        XCTAssertEqual(transitions, 3, "Subtitle cues did not keep changing")
+    }
+
+    private func cueStart(_ text: String) -> Double? {
+        let parts = text.split(separator: " ").last?.split(separator: ":").compactMap { Double($0) } ?? []
+
+        return parts.count == 3 ? parts[0] * 3600 + parts[1] * 60 + parts[2] : nil
+    }
+
+    @MainActor
+    private func seek(itemNamed name: String, to target: Double) async throws {
+        let session = try await server.waitForSession(named: name)
+        try await server.seek(sessionID: session.sessionID, toSeconds: target)
+
+        // Fall back to the remote's skip forward (+10s per click) if the remote seek command was not honored.
+        for _ in 0 ..< 30 {
+            try await Task.sleep(for: .seconds(2))
+
+            if let time = pictureTime(), time >= target - 2 {
+                return
+            }
+
+            XCUIRemote.shared.press(.right)
+        }
+
+        attach("Seek failed")
+        XCTFail("Unable to seek to \(target) s")
+    }
+
     // MARK: - UI helpers
 
     @MainActor
@@ -159,39 +464,58 @@ final class NativePlaybackTests: XCTestCase {
     }
 
     /// Opens one of the custom transport bar menus (Subtitles, Audio, ...) and selects an option.
+    /// A rapid change leaves the transport bar up and does not wait for anything.
+    ///
+    /// Returns when the option was selected.
     @MainActor
-    private func chooseFromTransportMenu(_ menu: String, option: String) throws {
-        showTransportBar()
-
+    @discardableResult
+    private func chooseFromTransportMenu(_ menu: String, option: String, isRapid: Bool = false) throws -> Date {
         let menuButton = app.buttons[menu].firstMatch
+
+        if !isRapid || !menuButton.exists {
+            showTransportBar()
+        }
 
         if !menuButton.waitForExistence(timeout: 5) {
             print(app.debugDescription)
             XCTFail("Transport bar menu \(menu) not found")
-            return
+            return Date()
         }
 
         // The transport bar menus sit below the progress bar.
         robot.focus(menuButton)
         XCUIRemote.shared.press(.select)
-        sleep(1)
+
+        if !isRapid {
+            sleep(1)
+        }
 
         let choice = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", option)).firstMatch
 
         if !choice.waitForExistence(timeout: 5) {
             print(app.debugDescription)
             XCTFail("Option \(option) not found in \(menu)")
-            return
+            return Date()
         }
 
-        attach("\(menu) menu")
+        if !isRapid {
+            attach("\(menu) menu")
+        }
+
         robot.focus(choice)
         XCUIRemote.shared.press(.select)
+        let selected = Date()
+
+        if isRapid {
+            return selected
+        }
+
         sleep(1)
 
         // Hide the transport bar again.
         XCUIRemote.shared.press(.menu)
         sleep(1)
+        return selected
     }
 
     @MainActor
@@ -345,6 +669,58 @@ private struct Server {
     func seek(sessionID: String, toSeconds seconds: Double) async throws {
         let ticks = Int(seconds * 10_000_000)
         _ = try await request("/Sessions/\(sessionID)/Playing/Seek?seekPositionTicks=\(ticks)", method: "POST")
+    }
+
+    // MARK: - Test movie state
+
+    private func item(named name: String) async throws -> (userID: String, item: [String: Any]) {
+        let users = try await request("/Users") as? [[String: Any]] ?? []
+        let demo = try XCTUnwrap(users.first { ($0["Name"] as? String) == (ProcessInfo.processInfo.environment["JF_USER"] ?? "demo") })
+        let userID = try XCTUnwrap(demo["Id"] as? String)
+
+        let encoded = name.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? name
+        let path = "/Items?userId=\(userID)&recursive=true&searchTerm=\(encoded)&fields=MediaStreams"
+        let result = try await request(path) as? [String: Any]
+        let items = result?["Items"] as? [[String: Any]] ?? []
+        let item = try XCTUnwrap(items.first { ($0["Name"] as? String) == name }, "Missing \(name), run Scripts/testserver.sh setup")
+
+        return (userID, item)
+    }
+
+    /// Starts the next playback from the beginning.
+    func resetPlayback(itemNamed name: String) async throws {
+        let (userID, item) = try await item(named: name)
+        let itemID = try XCTUnwrap(item["Id"] as? String)
+
+        _ = try await request(
+            "/UserItems/\(itemID)/UserData?userId=\(userID)",
+            method: "POST",
+            body: ["PlaybackPositionTicks": 0, "Played": false]
+        )
+    }
+
+    /// `language` is a prefix: servers report both ISO 639-1 and 639-2 codes.
+    func streamIndex(itemNamed name: String, type: String, language: String) async throws -> Int {
+        let streams = try await item(named: name).item["MediaStreams"] as? [[String: Any]] ?? []
+        let stream = streams.first {
+            ($0["Type"] as? String) == type && ($0["Language"] as? String)?.hasPrefix(language) == true
+        }
+
+        return try XCTUnwrap(stream?["Index"] as? Int, "No \(language) \(type) stream in \(name): \(streams)")
+    }
+
+    // MARK: - Subtitle proxy
+
+    func configureProxy(subtitleDelay: Int) async throws {
+        let response = try? await request("/_proxy/config", method: "POST", body: ["delay": subtitleDelay])
+
+        _ = try XCTUnwrap(response as? [String: Any], "JF_SERVER must be Tools/subtitle_proxy.py for this test")
+    }
+
+    func appRequestCount() async throws -> Int {
+        let stats = try await request("/_proxy/stats") as? [String: Any]
+
+        return try XCTUnwrap(stats?["requests"] as? Int)
     }
 
     func resumePositionSeconds(itemNamed name: String) async throws -> Double {

@@ -33,14 +33,33 @@ run-app: ## Build and launch in the simulator without starting the test server
 
 .PHONY: test
 test: server ## Run NativePlaybackTests (UI tests) in the simulator against the test server
+	@$(MAKE) --no-print-directory ui-test TESTS="NativePlaybackTests"
+
+# Subtitle and track switching under a slow server. See Documentation/appletv-fork.md.
+RELIABILITY_TESTS := SubtitleSwitchDuringSlowExtractionKeepsPlaying AudioSwitchDuringSlowExtractionResumes \
+	HEVCSubtitlesMatchThePicture RapidTrackChangesEndOnTheLastChoice EachSubtitleTrackShowsItsOwnText SubtitlesOffHidesTheText
+
+.PHONY: test-playback
+test-playback: server ## Run only the playback reliability UI tests (slow subtitles, timing, track switching)
+	@$(MAKE) --no-print-directory ui-test TESTS="$(addprefix NativePlaybackTests/test,$(RELIABILITY_TESTS))"
+
+PROXY_PORT ?= 8097
+
+# The tests reach the server through the subtitle proxy. The app is removed first so it signs in through it.
+.PHONY: ui-test
+ui-test:
 	@Scripts/simulator.sh create
-	set -o pipefail; xcodebuild test \
+	@mkdir -p .build
+	@udid="$$(Scripts/simulator.sh udid)"; xcrun simctl bootstatus "$$udid" -b >/dev/null; \
+		xcrun simctl uninstall "$$udid" "$$(sed -n 's/^PRODUCT_BUNDLE_IDENTIFIER *= *//p' XcodeConfig/DevelopmentTeam.xcconfig XcodeConfig/Shared.xcconfig 2>/dev/null | head -1)"
+	@python3 Tools/subtitle_proxy.py --port $(PROXY_PORT) & proxy=$$!; trap 'kill $$proxy 2>/dev/null' EXIT; \
+		set -o pipefail; TEST_RUNNER_JF_SERVER="http://localhost:$(PROXY_PORT)" xcodebuild test \
 		-project Swiftfin.xcodeproj \
 		-scheme "Swiftfin tvOS" \
 		-destination "platform=tvOS Simulator,name=$(SIM_NAME)" \
 		-derivedDataPath .build/DerivedData \
 		-skipMacroValidation -skipPackagePluginValidation \
-		-only-testing:"Swiftfin tvOS Screenshots/NativePlaybackTests" \
+		$(foreach test,$(TESTS),-only-testing:"Swiftfin tvOS Screenshots/$(test)") \
 		2>&1 | tee .build/test.log | grep -E "error:|Test Case .*(passed|failed)|\*\* TEST"
 
 .PHONY: device
