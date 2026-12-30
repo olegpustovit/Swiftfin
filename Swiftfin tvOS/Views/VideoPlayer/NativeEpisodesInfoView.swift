@@ -97,7 +97,7 @@ struct NativeEpisodesInfoView: View {
             .buttonStyle(.card)
             .overlay(alignment: .topLeading) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(item.episodeLocator ?? item.displayTitle)
+                    Text(item.episodeLocator?.displayTitle ?? item.displayTitle)
                         .font(.caption)
                         .foregroundStyle(.secondary)
 
