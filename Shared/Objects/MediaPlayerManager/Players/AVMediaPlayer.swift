@@ -88,7 +88,7 @@ final class AVMediaPlayer: NSObject, MediaPlayer, MediaPlayerMetadataProviding {
     @ObservationIgnored
     private var subtitleOutput: AVPlayerItemLegibleOutput?
     @ObservationIgnored
-    private var preparationTimeout: Task<Void, Never>?
+    private var hasFailedPreparation = false
     @ObservationIgnored
     private var initialSeekPending = false
     @ObservationIgnored
@@ -135,7 +135,6 @@ final class AVMediaPlayer: NSObject, MediaPlayer, MediaPlayerMetadataProviding {
 
         playerItem.externalMetadata = item.baseItem.avMetadata
         setInitialPosition(of: playerItem, item: item, generation: generation)
-        startPreparationTimeout(for: playerItem, generation: generation)
         player.replaceCurrentItem(with: playerItem)
         observePlayback(of: playerItem, item: item, generation: generation)
 
@@ -181,8 +180,7 @@ final class AVMediaPlayer: NSObject, MediaPlayer, MediaPlayerMetadataProviding {
         selectExternalSubtitle(nil)
         sidecarTracks.removeAll()
 
-        preparationTimeout?.cancel()
-        preparationTimeout = nil
+        hasFailedPreparation = false
         initialSeekPending = false
         isReady = false
         preparationTask = nil
@@ -441,7 +439,10 @@ extension AVMediaPlayer {
 
                     switch playerItem.status {
                     case .failed:
-                        self.failPreparation(L10n.unableToLoadThisItem, playerItem: playerItem)
+                        self.failPreparation(
+                            playerItem.error ?? self.player.error ?? ErrorMessage(L10n.unableToLoadThisItem),
+                            playerItem: playerItem
+                        )
 
                     case .readyToPlay:
                         self.prepareWhenReady(playerItem, item: item, generation: generation)
@@ -477,37 +478,25 @@ extension AVMediaPlayer {
 
         initialSeekPending = false
         guard finished else {
-            failPreparation(L10n.unableToSeek, playerItem: playerItem)
+            failPreparation(playerItem.error ?? player.error ?? ErrorMessage(L10n.unableToSeek), playerItem: playerItem)
             return
         }
 
         prepareWhenReady(playerItem, item: item, generation: generation)
     }
 
-    private func startPreparationTimeout(for playerItem: AVPlayerItem, generation: Int) {
-        preparationTimeout = Task { [weak self, weak playerItem] in
-            do {
-                try await Task.sleep(for: .seconds(30))
-            } catch {
-                return
-            }
-            guard let self, let playerItem, isCurrent(playerItem, generation: generation), !isReady else { return }
+    private func failPreparation(_ error: Error, playerItem: AVPlayerItem) {
+        guard !hasFailedPreparation else { return }
 
-            failPreparation(initialSeekPending ? L10n.unableToSeek : L10n.unableToLoadThisItem, playerItem: playerItem)
-        }
-    }
-
-    private func failPreparation(_ message: String, playerItem: AVPlayerItem) {
-        preparationTimeout?.cancel()
-        preparationTimeout = nil
+        hasFailedPreparation = true
         preparationTask = nil
         initialSeekPending = false
         playerItem.cancelPendingSeeks()
-        mediaSession?.playerDidFail(ErrorMessage(message), from: self)
+        mediaSession?.playerDidFail(error, from: self)
     }
 
     private func prepareWhenReady(_ playerItem: AVPlayerItem, item: MediaPlayerItem, generation: Int) {
-        guard preparationTask == nil, preparationTimeout != nil, !initialSeekPending, playerItem.status == .readyToPlay else { return }
+        guard preparationTask == nil, !hasFailedPreparation, !initialSeekPending, playerItem.status == .readyToPlay else { return }
 
         preparationTask = Task { [weak self] in
             await self?.prepare(playerItem, item: item, generation: generation)
@@ -561,8 +550,6 @@ extension AVMediaPlayer {
 
         guard !Task.isCancelled, isCurrent(playerItem, generation: generation) else { return }
 
-        preparationTimeout?.cancel()
-        preparationTimeout = nil
         isReady = true
         let time = player.currentTime()
 
