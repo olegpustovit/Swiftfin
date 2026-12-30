@@ -730,7 +730,7 @@ private struct Server {
     private func item(named name: String) async throws -> (userID: String, item: [String: Any]) {
         let userID = try await userID()
 
-        let path = "/Items?userId=\(userID)&recursive=true&includeItemTypes=Movie&fields=MediaStreams"
+        let path = "/Items?userId=\(userID)&recursive=true&includeItemTypes=Movie,Episode&fields=MediaStreams"
         let result = try await request(path) as? [String: Any]
         let items = result?["Items"] as? [[String: Any]] ?? []
         let item = try XCTUnwrap(items.first { ($0["Name"] as? String) == name }, "Missing \(name), run Scripts/testserver.sh setup")
