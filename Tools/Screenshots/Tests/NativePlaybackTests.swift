@@ -29,6 +29,11 @@ final class NativePlaybackTests: XCTestCase {
     private var app: XCUIApplication!
     private var robot: Robot!
 
+    // Without an embedded title the server keeps the year in the name.
+    private let testMovie = "Test Movie (2024)"
+    private let hevcMovie = "Sync HEVC (2022)"
+    private let avcMovie = "Sync AVC (2021)"
+
     override func setUp() async throws {
         continueAfterFailure = false
 
@@ -61,11 +66,11 @@ final class NativePlaybackTests: XCTestCase {
     func testMoviePlaybackAudioSubtitlesAndResume() async throws {
         launchSignedIn()
 
-        robot.media().library("Movies").item("Test Movie")
+        robot.media().library("Movies").item(testMovie)
         attach("Movie detail")
         robot.play()
 
-        let started = try await server.waitForSession(named: "Test Movie") { $0.positionSeconds > 1 && !$0.isPaused }
+        let started = try await server.waitForSession(named: testMovie) { $0.positionSeconds > 1 && !$0.isPaused }
         attach("Playing")
         XCTAssertEqual(started.audioStreamIndex, 1, "Expected the default English audio track")
 
@@ -74,20 +79,20 @@ final class NativePlaybackTests: XCTestCase {
 
         // Play / pause from the remote reaches the server.
         XCUIRemote.shared.press(.playPause)
-        _ = try await server.waitForSession(named: "Test Movie") { $0.isPaused }
+        _ = try await server.waitForSession(named: testMovie) { $0.isPaused }
         attach("Paused")
         XCUIRemote.shared.press(.playPause)
-        _ = try await server.waitForSession(named: "Test Movie") { !$0.isPaused }
+        _ = try await server.waitForSession(named: testMovie) { !$0.isPaused }
 
         // Subtitles: choose Spanish from the Jellyfin subtitle menu in the transport bar.
         try chooseFromTransportMenu(L10n.subtitles, option: "Spanish")
-        let spanish = try await server.waitForSession(named: "Test Movie", timeout: 60) { $0.subtitleStreamIndex == 4 }
+        let spanish = try await server.waitForSession(named: testMovie, timeout: 60) { $0.subtitleStreamIndex == 4 }
         XCTAssertGreaterThan(spanish.positionSeconds, 1, "Changing subtitles must keep the playback position")
         attach("Spanish subtitles")
 
         // Audio: switch to the Japanese 5.1 track (requires the server to rebuild the stream).
         try chooseFromTransportMenu(L10n.audio, option: "Japanese")
-        let japanese = try await server.waitForSession(named: "Test Movie", timeout: 60) {
+        let japanese = try await server.waitForSession(named: testMovie, timeout: 60) {
             $0.audioStreamIndex == 2 && !$0.isPaused && $0.positionSeconds > 1
         }
         XCTAssertEqual(japanese.subtitleStreamIndex, 4, "Changing audio must keep the subtitle selection")
@@ -95,14 +100,14 @@ final class NativePlaybackTests: XCTestCase {
 
         // Subtitles off.
         try chooseFromTransportMenu(L10n.subtitles, option: L10n.off)
-        _ = try await server.waitForSession(named: "Test Movie", timeout: 60) { ($0.subtitleStreamIndex ?? -1) < 0 }
+        _ = try await server.waitForSession(named: testMovie, timeout: 60) { ($0.subtitleStreamIndex ?? -1) < 0 }
 
         // Leaving the player with the Menu button stops playback and records the resume point.
-        let position = try await server.waitForSession(named: "Test Movie") { $0.positionSeconds > 5 }.positionSeconds
-        dismissPlayer()
-        try await server.waitForNoSession(named: "Test Movie")
+        let position = try await server.waitForSession(named: testMovie) { $0.positionSeconds > 5 }.positionSeconds
+        try await dismissPlayer()
+        try await server.waitForNoSession(named: testMovie)
 
-        let resume = try await server.resumePositionSeconds(itemNamed: "Test Movie")
+        let resume = try await server.resumePositionSeconds(itemNamed: testMovie)
         XCTAssertGreaterThan(resume, position - 10, "Resume position was not saved")
         attach("After dismiss")
     }
@@ -111,6 +116,11 @@ final class NativePlaybackTests: XCTestCase {
 
     @MainActor
     func testEpisodeNextEpisodeAction() async throws {
+        // Watched episodes would make the series resume at the last one, which has no next episode.
+        for episode in 1 ... 3 {
+            try await server.resetPlayback(itemNamed: "Test Show S01E0\(episode)")
+        }
+
         launchSignedIn()
 
         robot.media().library("Shows")
@@ -151,7 +161,7 @@ final class NativePlaybackTests: XCTestCase {
         XCTAssertNotEqual(second.itemID, first.itemID)
         attach("Next episode playing")
 
-        dismissPlayer()
+        try await dismissPlayer()
         try await server.waitForNoSession(id: second.itemID)
     }
 
@@ -159,8 +169,10 @@ final class NativePlaybackTests: XCTestCase {
 
     @MainActor
     func testSubtitleSwitchDuringSlowExtractionKeepsPlaying() async throws {
-        try await playSyncMovie("Sync HEVC")
+        // With subtitles on from the start, the stream offers every text track to the player.
+        try await playSyncMovie(hevcMovie, subtitleLanguage: "spa")
 
+        try await Task.sleep(for: .seconds(8))
         try await server.configureProxy(subtitleDelay: 90)
         try chooseFromTransportMenu(L10n.subtitles, option: "Full")
 
@@ -171,8 +183,9 @@ final class NativePlaybackTests: XCTestCase {
 
     @MainActor
     func testAudioSwitchDuringSlowExtractionResumes() async throws {
-        try await playSyncMovie("Sync HEVC")
-        let french = try await server.streamIndex(itemNamed: "Sync HEVC", type: "Audio", language: "fr")
+        // With subtitles on from the start, the stream offers every text track to the player.
+        try await playSyncMovie(hevcMovie, subtitleLanguage: "spa")
+        let french = try await server.streamIndex(itemNamed: hevcMovie, type: "Audio", language: "fr")
 
         try chooseFromTransportMenu(L10n.subtitles, option: "Full")
         try await Task.sleep(for: .seconds(8))
@@ -190,30 +203,30 @@ final class NativePlaybackTests: XCTestCase {
         XCTAssertGreaterThan(second, first + 1, "Playback did not resume within 15 seconds of the audio switch")
         XCTAssertGreaterThan(first, position - 10, "Playback resumed before the old position")
         XCTAssertLessThan(second, position + 30, "Playback resumed past the old position")
-        try await server.waitForSession(named: "Sync HEVC", timeout: 15) { $0.audioStreamIndex == french && !$0.isPaused }
+        try await server.waitForSession(named: hevcMovie, timeout: 15) { $0.audioStreamIndex == french && !$0.isPaused }
     }
 
     @MainActor
     func testHEVCSubtitlesMatchThePicture() async throws {
-        try await playSyncMovie("Sync HEVC")
+        try await playSyncMovie(hevcMovie)
 
         try chooseFromTransportMenu(L10n.subtitles, option: "Full")
         try await assertSubtitlesMatchPicture(prefix: "EN 0")
 
-        try await seek(itemNamed: "Sync HEVC", to: 200)
+        try await seek(itemNamed: hevcMovie, to: 200)
         try await assertSubtitlesMatchPicture(prefix: "EN 0")
 
         try chooseFromTransportMenu(L10n.audio, option: "French")
-        let french = try await server.streamIndex(itemNamed: "Sync HEVC", type: "Audio", language: "fr")
-        try await server.waitForSession(named: "Sync HEVC", timeout: 60) { $0.audioStreamIndex == french && !$0.isPaused }
+        let french = try await server.streamIndex(itemNamed: hevcMovie, type: "Audio", language: "fr")
+        try await server.waitForSession(named: hevcMovie, timeout: 60) { $0.audioStreamIndex == french && !$0.isPaused }
         try await assertSubtitlesMatchPicture(prefix: "EN 0")
     }
 
     @MainActor
     func testRapidTrackChangesEndOnTheLastChoice() async throws {
-        try await playSyncMovie("Sync HEVC")
-        let french = try await server.streamIndex(itemNamed: "Sync HEVC", type: "Audio", language: "fr")
-        let german = try await server.streamIndex(itemNamed: "Sync HEVC", type: "Subtitle", language: "de")
+        try await playSyncMovie(hevcMovie)
+        let french = try await server.streamIndex(itemNamed: hevcMovie, type: "Audio", language: "fr")
+        let german = try await server.streamIndex(itemNamed: hevcMovie, type: "Subtitle", language: "de")
         // Early changes are made while subtitles are still being "extracted".
         try await server.configureProxy(subtitleDelay: 20)
 
@@ -246,16 +259,14 @@ final class NativePlaybackTests: XCTestCase {
             try chooseFromTransportMenu(menu, option: option, isRapid: true)
         }
 
-        XCUIRemote.shared.press(.menu)
-
-        try await server.waitForSession(named: "Sync HEVC", timeout: 60) {
+        try await server.waitForSession(named: hevcMovie, timeout: 60) {
             $0.audioStreamIndex == french && $0.subtitleStreamIndex == german && !$0.isPaused
         }
         try await assertSubtitlesMatchPicture(prefix: "DE ", timeout: 60)
         try await assertKeepsPlaying(for: 15)
 
         // Nothing that was still loading may replace the last choice later.
-        try await server.waitForSession(named: "Sync HEVC", timeout: 5) {
+        try await server.waitForSession(named: hevcMovie, timeout: 5) {
             $0.audioStreamIndex == french && $0.subtitleStreamIndex == german
         }
     }
@@ -263,7 +274,7 @@ final class NativePlaybackTests: XCTestCase {
     @MainActor
     func testEachSubtitleTrackShowsItsOwnText() async throws {
         // H.264 in TS segments; the other tests cover HEVC in fMP4.
-        try await playSyncMovie("Sync AVC")
+        try await playSyncMovie(avcMovie)
 
         for (option, prefix) in [("Forced", "EN FORCED "), ("Full", "EN 0"), ("German", "DE "), ("Forced", "EN FORCED ")] {
             try chooseFromTransportMenu(L10n.subtitles, option: option)
@@ -274,7 +285,7 @@ final class NativePlaybackTests: XCTestCase {
 
     @MainActor
     func testSubtitlesOffHidesTheText() async throws {
-        try await playSyncMovie("Sync HEVC")
+        try await playSyncMovie(hevcMovie)
 
         try chooseFromTransportMenu(L10n.subtitles, option: "Full")
         try await assertSubtitlesMatchPicture(prefix: "EN 0")
@@ -293,8 +304,9 @@ final class NativePlaybackTests: XCTestCase {
     // MARK: - Playback reliability helpers
 
     @MainActor
-    private func playSyncMovie(_ name: String) async throws {
+    private func playSyncMovie(_ name: String, subtitleLanguage: String? = nil) async throws {
         try await server.configureProxy(subtitleDelay: 0)
+        try await server.setSubtitlePreference(language: subtitleLanguage)
         try await server.resetPlayback(itemNamed: name)
         let requests = try await server.appRequestCount()
 
@@ -457,24 +469,23 @@ final class NativePlaybackTests: XCTestCase {
 
     // MARK: - UI helpers
 
-    @MainActor
-    private func showTransportBar() {
-        XCUIRemote.shared.press(.select)
-        sleep(1)
-    }
-
     /// Opens one of the custom transport bar menus (Subtitles, Audio, ...) and selects an option.
-    /// A rapid change leaves the transport bar up and does not wait for anything.
+    /// A rapid change does not wait for anything.
+    ///
+    /// Menu is never pressed here: with the transport bar hidden it would leave the player. The bar hides
+    /// on its own.
     ///
     /// Returns when the option was selected.
     @MainActor
     @discardableResult
     private func chooseFromTransportMenu(_ menu: String, option: String, isRapid: Bool = false) throws -> Date {
-        let menuButton = app.buttons[menu].firstMatch
-
-        if !isRapid || !menuButton.exists {
-            showTransportBar()
+        // Up shows the transport bar without pausing (Select would pause) and focuses its items.
+        if focusedInPlayer()?.elementType != .cell {
+            XCUIRemote.shared.press(.up)
         }
+
+        // Transport bar items are cells. The library behind the player has filter buttons with the same names.
+        let menuButton = app.cells[menu].firstMatch
 
         if !menuButton.waitForExistence(timeout: 5) {
             print(app.debugDescription)
@@ -482,15 +493,13 @@ final class NativePlaybackTests: XCTestCase {
             return Date()
         }
 
-        // The transport bar menus sit below the progress bar.
-        robot.focus(menuButton)
+        focus(menuButton)
         XCUIRemote.shared.press(.select)
 
-        if !isRapid {
-            sleep(1)
-        }
-
-        let choice = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", option)).firstMatch
+        // The label of the current choice starts with "selected, ".
+        let choice = app.cells
+            .matching(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@", option, "selected, \(option)"))
+            .firstMatch
 
         if !choice.waitForExistence(timeout: 5) {
             print(app.debugDescription)
@@ -502,30 +511,54 @@ final class NativePlaybackTests: XCTestCase {
             attach("\(menu) menu")
         }
 
-        robot.focus(choice)
+        focus(choice)
         XCUIRemote.shared.press(.select)
         let selected = Date()
 
-        if isRapid {
-            return selected
+        if !isRapid {
+            sleep(1)
         }
 
-        sleep(1)
-
-        // Hide the transport bar again.
-        XCUIRemote.shared.press(.menu)
-        sleep(1)
         return selected
     }
 
     @MainActor
-    private func dismissPlayer() {
-        // First Menu press hides any visible controls, the next ones leave the player.
+    private func focusedInPlayer() -> XCUIElementSnapshot? {
+        // Containers of the focused element also report focus, so take the innermost one.
+        robot.snapshotElements().last(where: \.hasFocus)
+    }
+
+    /// `Robot.focus` takes the first focused element, which in the player is a container of the whole
+    /// transport bar, so this follows the innermost one.
+    @MainActor
+    private func focus(_ element: XCUIElement) {
+        for _ in 0 ..< 20 where !element.hasFocus {
+            let target = element.frame
+
+            guard let focused = focusedInPlayer(), focused.elementType == .cell else {
+                XCUIRemote.shared.press(.up)
+                continue
+            }
+
+            if abs(target.midY - focused.frame.midY) > target.height / 2 {
+                XCUIRemote.shared.press(target.midY < focused.frame.midY ? .up : .down)
+            } else {
+                XCUIRemote.shared.press(target.midX < focused.frame.midX ? .left : .right)
+            }
+        }
+
+        XCTAssertTrue(element.hasFocus, "Unable to focus \(element)")
+    }
+
+    /// The first Menu press hides any visible controls, the next one leaves the player.
+    /// The page behind the player stays in the hierarchy, so the server decides whether playback ended.
+    @MainActor
+    private func dismissPlayer() async throws {
         for _ in 0 ..< 3 {
             XCUIRemote.shared.press(.menu)
-            sleep(2)
+            try await Task.sleep(for: .seconds(3))
 
-            if robot.buttons(labeled: L10n.play).firstMatch.exists {
+            if try await server.sessions().isEmpty {
                 return
             }
         }
@@ -673,13 +706,31 @@ private struct Server {
 
     // MARK: - Test movie state
 
-    private func item(named name: String) async throws -> (userID: String, item: [String: Any]) {
+    private func userID() async throws -> String {
         let users = try await request("/Users") as? [[String: Any]] ?? []
         let demo = try XCTUnwrap(users.first { ($0["Name"] as? String) == (ProcessInfo.processInfo.environment["JF_USER"] ?? "demo") })
-        let userID = try XCTUnwrap(demo["Id"] as? String)
 
-        let encoded = name.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? name
-        let path = "/Items?userId=\(userID)&recursive=true&searchTerm=\(encoded)&fields=MediaStreams"
+        return try XCTUnwrap(demo["Id"] as? String)
+    }
+
+    /// Whether playback starts with subtitles, and in which language.
+    func setSubtitlePreference(language: String?) async throws {
+        var configuration: [String: Any] = [
+            "SubtitleMode": language == nil ? "None" : "Always",
+            "PlayDefaultAudioTrack": true,
+            "RememberAudioSelections": false,
+            "RememberSubtitleSelections": false,
+            "EnableNextEpisodeAutoPlay": true,
+        ]
+        configuration["SubtitleLanguagePreference"] = language
+
+        _ = try await request("/Users/Configuration?userId=\(userID())", method: "POST", body: configuration)
+    }
+
+    private func item(named name: String) async throws -> (userID: String, item: [String: Any]) {
+        let userID = try await userID()
+
+        let path = "/Items?userId=\(userID)&recursive=true&includeItemTypes=Movie&fields=MediaStreams"
         let result = try await request(path) as? [String: Any]
         let items = result?["Items"] as? [[String: Any]] ?? []
         let item = try XCTUnwrap(items.first { ($0["Name"] as? String) == name }, "Missing \(name), run Scripts/testserver.sh setup")
