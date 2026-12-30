@@ -9,7 +9,7 @@
 import JellyfinAPI
 import SwiftUI
 
-/// The "Episodes" tab of the system info panel shown by `NativePlayerViewController`.
+/// The "Episodes" tab of the system info panel shown by `NativePlayerContainerController`.
 struct NativeEpisodesInfoView: View {
 
     let mediaSession: MediaSession

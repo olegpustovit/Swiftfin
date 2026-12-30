@@ -946,6 +946,8 @@ internal enum L10n {
   internal static let jumpForward = L10n.tr("Localizable", "jumpForward", fallback: "Jump forward")
   /// Jump forward length
   internal static let jumpForwardLength = L10n.tr("Localizable", "jumpForwardLength", fallback: "Jump forward length")
+  /// Keep Watching
+  internal static let keepWatching = L10n.tr("Localizable", "keepWatching", fallback: "Keep Watching")
   /// Kids
   internal static let kids = L10n.tr("Localizable", "kids", fallback: "Kids")
   /// kbps
@@ -1450,6 +1452,8 @@ internal enum L10n {
   internal static let preferredLanguage = L10n.tr("Localizable", "preferredLanguage", fallback: "Preferred language")
   /// Premiere date
   internal static let premiereDate = L10n.tr("Localizable", "premiereDate", fallback: "Premiere date")
+  /// Preparing subtitles…
+  internal static let preparingSubtitles = L10n.tr("Localizable", "preparingSubtitles", fallback: "Preparing subtitles…")
   /// Press and hold to unlock
   internal static let pressAndHoldToUnlock = L10n.tr("Localizable", "pressAndHoldToUnlock", fallback: "Press and hold to unlock")
   /// Preview
@@ -1816,14 +1820,14 @@ internal enum L10n {
   internal static let skip = L10n.tr("Localizable", "skip", fallback: "Skip")
   /// Skip Credits
   internal static let skipCredits = L10n.tr("Localizable", "skipCredits", fallback: "Skip Credits")
-  /// Skip Intro
-  internal static let skipIntro = L10n.tr("Localizable", "skipIntro", fallback: "Skip Intro")
   /// Skip delay
   internal static let skipDelay = L10n.tr("Localizable", "skipDelay", fallback: "Skip delay")
   /// Time to wait before skipping automatically.
   internal static let skipDelayDescription = L10n.tr("Localizable", "skipDelayDescription", fallback: "Time to wait before skipping automatically.")
   /// Skip duplicates
   internal static let skipDuplicates = L10n.tr("Localizable", "skipDuplicates", fallback: "Skip duplicates")
+  /// Skip Intro
+  internal static let skipIntro = L10n.tr("Localizable", "skipIntro", fallback: "Skip Intro")
   /// Skipped %1$@
   internal static func skippedSegment(_ p1: Any) -> String {
     return L10n.tr("Localizable", "skippedSegment", String(describing: p1), fallback: "Skipped %1$@")
@@ -2060,6 +2064,8 @@ internal enum L10n {
   internal static let type = L10n.tr("Localizable", "type", fallback: "Type")
   /// Unable to find host
   internal static let unableToFindHost = L10n.tr("Localizable", "unableToFindHost", fallback: "Unable to find host")
+  /// Unable to load subtitles. Select the track to retry.
+  internal static let unableToLoadSubtitles = L10n.tr("Localizable", "unableToLoadSubtitles", fallback: "Unable to load subtitles. Select the track to retry.")
   /// Unable to load this item.
   internal static let unableToLoadThisItem = L10n.tr("Localizable", "unableToLoadThisItem", fallback: "Unable to load this item.")
   /// Unable to open Settings

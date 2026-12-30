@@ -6,6 +6,7 @@
 // Copyright (c) 2026 Jellyfin & Jellyfin Contributors
 //
 
+import JellyfinAPI
 import SwiftUI
 
 @MainActor
@@ -21,13 +22,22 @@ struct VideoPlayerOverlayAction: Identifiable {
     let action: @MainActor () -> Void
     let onDismiss: @MainActor () -> Void
 
+    /// Set for media segment actions, for interfaces that draw their own buttons instead of `label`.
+    let segmentType: MediaSegmentType?
+    /// The segment is skipped automatically, so the action keeps playing it instead.
+    let isAutomatic: Bool
+
     init(
         id: UUID = UUID(),
+        segmentType: MediaSegmentType? = nil,
+        isAutomatic: Bool = false,
         action: @escaping @MainActor () -> Void,
         onDismiss: @escaping @MainActor () -> Void = {},
         @ContentBuilder label: () -> some View
     ) {
         self.id = id
+        self.segmentType = segmentType
+        self.isAutomatic = isAutomatic
         self.label = AnyView(label())
         self.action = action
         self.onDismiss = onDismiss

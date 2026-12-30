@@ -6,8 +6,11 @@
 // Copyright (c) 2026 Jellyfin & Jellyfin Contributors
 //
 
+import AsyncAlgorithms
 import AVKit
+import Combine
 import Defaults
+import ImageIO
 import JellyfinAPI
 import SwiftUI
 
@@ -44,6 +47,9 @@ struct NativeVideoPlayer: View {
 
     let mediaSession: MediaSession
 
+    @State
+    private var isPresentingError = false
+
     /// The native interface needs the AVPlayer engine. Sessions already bound to another engine use `VideoPlayer`.
     @MainActor
     static func canPresent(_ mediaSession: MediaSession) -> Bool {
@@ -61,13 +67,15 @@ struct NativeVideoPlayer: View {
         Representable(mediaSession: mediaSession)
             .ignoresSafeArea()
             .onChange(of: mediaSession.state, initial: true) { _, newState in
+                isPresentingError = newState == .error
+
                 if newState == .stopped {
                     router.dismiss()
                 }
             }
             .alert(
                 L10n.error,
-                isPresented: .constant(mediaSession.state == .error)
+                isPresented: $isPresentingError
             ) {
                 Button(L10n.retry) { mediaSession.retry() }
 
@@ -76,7 +84,7 @@ struct NativeVideoPlayer: View {
                     router.dismiss()
                 }
             } message: {
-                Text(L10n.unableToLoadThisItem)
+                Text(mediaSession.failureMessage ?? L10n.unableToLoadThisItem)
             }
             .colorScheme(.dark)
             .persistentSystemOverlays(.hidden)
@@ -111,14 +119,15 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
     private let playerViewController = AVPlayerViewController()
 
     private let activityIndicator = UIActivityIndicatorView(style: .large)
-    private var refreshTimer: Timer?
+    private var observations: Set<AnyCancellable> = []
     private var speedObservation: NSKeyValueObservation?
     private var isDismissing = false
 
-    private var menuSignature: MenuSignature?
     private var contextualActionIDs: [String] = []
     private weak var markedPlayerItem: AVPlayerItem?
     private var markerTask: Task<Void, Never>?
+    /// Outlives the stream, so that changing tracks or quality doesn't download the images again.
+    private var chapterArtwork: (itemID: String?, images: [URL: Data]) = (nil, [:])
 
     init(mediaSession: MediaSession) {
         self.mediaSession = mediaSession
@@ -135,16 +144,17 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
 
         view.backgroundColor = .black
 
-        let engine: AVMediaPlayer
-
-        if let attached = mediaSession.player as? AVMediaPlayer {
-            engine = attached
+        let engine: AVMediaPlayer = if let attached = mediaSession.player as? AVMediaPlayer {
+            attached
         } else {
-            engine = AVMediaPlayer()
+            AVMediaPlayer()
+        }
 
-            if mediaSession.player == nil, mediaSession.state != .stopped {
-                mediaSession.attach(player: engine)
-            }
+        // Read while attaching, so it has to be set first.
+        engine.usesSystemInterface = true
+
+        if mediaSession.player == nil, mediaSession.state != .stopped {
+            mediaSession.attach(player: engine)
         }
 
         self.engine = engine
@@ -172,6 +182,8 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
         view.addSubview(controller.view)
         controller.didMove(toParent: self)
 
+        addOverlay(to: controller, subtitles: engine.externalSubtitles)
+
         if mediaSession.queue != nil, mediaSession.item.type == .episode {
             let episodes = UIHostingController(rootView: NativeEpisodesInfoView(mediaSession: mediaSession))
             episodes.title = L10n.episodes
@@ -190,7 +202,27 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
             activityIndicator.centerYAnchor.constraint(equalTo: view.centerYAnchor),
         ])
 
-        refresh()
+        startObserving(engine)
+    }
+
+    private func addOverlay(to controller: AVPlayerViewController, subtitles: ExternalSubtitlePresentation) {
+        guard let contentOverlayView = controller.contentOverlayView else { return }
+
+        let overlay = UIHostingController(rootView: NativePlayerOverlay(mediaSession: mediaSession, subtitles: subtitles))
+        overlay.view.backgroundColor = .clear
+        overlay.view.isUserInteractionEnabled = false
+        overlay.view.translatesAutoresizingMaskIntoConstraints = false
+
+        controller.addChild(overlay)
+        contentOverlayView.addSubview(overlay.view)
+        overlay.didMove(toParent: controller)
+
+        NSLayoutConstraint.activate([
+            overlay.view.topAnchor.constraint(equalTo: contentOverlayView.topAnchor),
+            overlay.view.bottomAnchor.constraint(equalTo: contentOverlayView.bottomAnchor),
+            overlay.view.leadingAnchor.constraint(equalTo: contentOverlayView.leadingAnchor),
+            overlay.view.trailingAnchor.constraint(equalTo: contentOverlayView.trailingAnchor),
+        ])
     }
 
     override var preferredFocusEnvironments: [UIFocusEnvironment] {
@@ -205,8 +237,6 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
         if let window = view.window {
             engine?.videoSurfaceDidMove(to: window)
         }
-
-        startRefreshing()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -229,17 +259,14 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
 
-        refreshTimer?.invalidate()
-        refreshTimer = nil
-
         if isDismissing {
+            markerTask?.cancel()
             mediaSession.stop()
         }
     }
 
     func invalidate() {
-        refreshTimer?.invalidate()
-        refreshTimer = nil
+        observations.removeAll()
         markerTask?.cancel()
         markerTask = nil
         speedObservation = nil
@@ -247,22 +274,10 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
         // Another native controller may already be driving this engine.
         if mediaSession.state == .stopped || mediaSession.player !== engine {
             engine?.forwardsPlaybackRequests = false
+            engine?.usesSystemInterface = false
         }
 
         playerViewController.player = nil
-    }
-
-    private func startRefreshing() {
-        guard refreshTimer == nil else { return }
-
-        let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.refresh()
-            }
-        }
-
-        RunLoop.main.add(timer, forMode: .common)
-        refreshTimer = timer
     }
 
     // MARK: - Speed
@@ -307,12 +322,82 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
 
     // MARK: - State
 
-    private func refresh() {
-        updateActivityIndicator()
-        updateMenus()
-        updateContextualActions()
-        updateNavigationMarkers()
-        syncSelectedSpeed()
+    private struct LoadingState: Equatable {
+
+        let state: MediaSession._State
+        let activity: MediaSession.Activity?
+    }
+
+    private struct ContextualState: Equatable {
+
+        let state: MediaSession._State
+        let actions: [UUID]
+        let nextItemID: String?
+    }
+
+    private func startObserving(_ engine: AVMediaPlayer) {
+        observe { controller in
+            LoadingState(state: controller.mediaSession.state, activity: controller.mediaSession.activity)
+        } onChange: { controller, _ in
+            controller.updateActivityIndicator()
+        }
+
+        observe { $0.currentMenuModel() } onChange: { $0.updateMenus($1) }
+
+        observe { controller in
+            ContextualState(
+                state: controller.mediaSession.state,
+                actions: controller.mediaSession.playbackItem?.overlayActions.actions.map(\.id) ?? [],
+                nextItemID: controller.mediaSession.queue?.nextItem?.item.id
+            )
+        } onChange: { controller, _ in
+            controller.updateContextualActions()
+        }
+
+        observe { $0.mediaSession.effectiveRate } onChange: { controller, _ in
+            controller.syncSelectedSpeed()
+        }
+
+        mediaSession.playbackEvents
+            .sink { [weak self] _ in
+                self?.updateContextualActions()
+            }
+            .store(in: &observations)
+
+        engine.player
+            .publisher(for: \.currentItem, options: [.initial, .new])
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.updateActivityIndicator()
+                    self?.updateNavigationMarkers()
+                }
+            }
+            .store(in: &observations)
+    }
+
+    /// Calls \`onChange\` with the current value and again whenever it differs.
+    private func observe<Value: Equatable & Sendable>(
+        _ value: @escaping @MainActor @Sendable (NativePlayerContainerController) -> Value,
+        onChange: @escaping @MainActor (NativePlayerContainerController, Value) -> Void
+    ) {
+        let values = ObservableValues<Value?> { [weak self] in
+            guard let self else { return nil }
+
+            return value(self)
+        }
+
+        Task { [weak self] in
+            for await newValue in values.removeDuplicates() {
+                guard !Task.isCancelled, let self else { return }
+
+                if let newValue {
+                    onChange(self, newValue)
+                }
+            }
+        }
+        .asAnyCancellable()
+        .store(in: &observations)
     }
 
     private func updateActivityIndicator() {
@@ -332,98 +417,83 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
 
     // MARK: - Transport bar menus
 
-    private struct MenuSignature: Equatable {
+    /// Everything the menus show, so that they are only rebuilt, which closes an open menu, when it changes.
+    private struct MenuModel: Equatable {
 
-        let playSessionID: String?
-        let canControl: Bool
-        let audio: [Int]
-        let selectedAudio: Int?
-        let subtitles: [Int]
+        struct Track: Equatable {
+
+            let index: Int
+            let title: String
+            let detail: String?
+        }
+
+        struct Version: Equatable {
+
+            let id: String?
+            let title: String
+        }
+
+        let subtitles: [Track]
         let selectedSubtitle: Int
-        let bitrate: PlaybackBitrate?
-        let resolution: PlaybackResolution?
-        let source: String?
+        let audio: [Track]
+        let selectedAudio: Int?
+        let versions: [Version]
+        let selectedVersion: String?
+        let bitrates: [PlaybackBitrate]
+        let selectedBitrate: PlaybackBitrate
+        let resolutions: [PlaybackResolution]
+        let selectedResolution: PlaybackResolution
     }
 
-    private func currentMenuSignature() -> MenuSignature {
-        let item = mediaSession.playbackItem
+    private func currentMenuModel() -> MenuModel? {
+        guard mediaSession.state != .error,
+              mediaSession.state != .stopped,
+              let item = mediaSession.menuItem else { return nil }
 
-        return MenuSignature(
-            playSessionID: item?.playSessionID,
-            canControl: mediaSession.can(.controlPlayback),
-            audio: item?.audioStreams.compactMap(\.index) ?? [],
-            selectedAudio: item?.selectedAudioStreamIndex,
-            subtitles: item?.subtitleStreams.compactMap(\.index) ?? [],
-            selectedSubtitle: item.map(Self.selectedSubtitleIndex) ?? -1,
-            bitrate: item?.configuration.requestedBitrate,
-            resolution: item?.configuration.maxResolution,
-            source: item?.mediaSource.id
-        )
-    }
+        // While a replacement stream loads, show what was asked for rather than the outgoing stream.
+        let isChanging = mediaSession.isChangingStream
+        let configuration = isChanging ? mediaSession.intent.configuration : item.configuration
+        let subtitleState = engine?.externalSubtitles.state
 
-    private static func selectedSubtitleIndex(_ item: MediaPlayerItem) -> Int {
-        item.subtitlesEnabled ? item.subtitleTrackIndex(secondary: false) : -1
-    }
+        let subtitles = item.subtitleStreams.compactMap { stream -> MenuModel.Track? in
+            guard let index = stream.index, index >= 0 else { return nil }
 
-    private func updateMenus() {
-        let signature = currentMenuSignature()
-        guard signature != menuSignature else { return }
-
-        menuSignature = signature
-
-        guard let item = mediaSession.playbackItem, signature.canControl else {
-            playerViewController.transportBarCustomMenuItems = []
-            return
-        }
-
-        playerViewController.transportBarCustomMenuItems = [
-            subtitleMenu(for: item),
-            audioMenu(for: item),
-            qualityMenu(for: item),
-        ]
-            .compactMap(\.self)
-    }
-
-    private func subtitleMenu(for item: MediaPlayerItem) -> UIMenu? {
-        let streams = item.subtitleStreams.filter { ($0.index ?? -1) >= 0 }
-        guard streams.isNotEmpty else { return nil }
-
-        let selected = Self.selectedSubtitleIndex(item)
-
-        let off = UIAction(title: L10n.off, state: selected < 0 ? .on : .off) { [weak item] _ in
-            item?.setSubtitlesEnabled(false)
-        }
-
-        let tracks = streams.map { stream in
-            let index = stream.index ?? -1
-
-            return UIAction(
-                title: stream.displayTitle ?? L10n.unknown,
-                subtitle: Self.subtitleDetail(for: stream),
-                state: index == selected ? .on : .off
-            ) { [weak item] _ in
-                guard let item else { return }
-
-                item.setSubtitleTrack(index: index, secondary: false)
-
-                if !item.subtitlesEnabled {
-                    item.setSubtitlesEnabled(true)
-                }
+            let detail: String? = switch subtitleState {
+            case .loading(index):
+                L10n.preparingSubtitles
+            case .failed(index):
+                L10n.unableToLoadSubtitles
+            default:
+                Self.subtitleDetail(for: stream)
             }
+
+            return .init(index: index, title: stream.displayTitle ?? L10n.unknown, detail: detail)
         }
 
-        return UIMenu(
-            title: L10n.subtitles,
-            image: UIImage(systemName: selected >= 0 ? "captions.bubble.fill" : "captions.bubble"),
-            options: [.singleSelection],
-            children: [off] + tracks
+        let audio = item.audioStreams.compactMap { stream -> MenuModel.Track? in
+            guard let index = stream.index, index >= 0 else { return nil }
+
+            return .init(index: index, title: stream.displayTitle ?? L10n.unknown, detail: nil)
+        }
+
+        return MenuModel(
+            subtitles: subtitles,
+            selectedSubtitle: isChanging ? configuration.subtitleStreamIndex ?? -1 : item.effectiveSubtitleStreamIndex,
+            audio: audio,
+            selectedAudio: configuration.audioStreamIndex,
+            versions: (item.baseItem.mediaSources ?? []).map { .init(id: $0.id, title: $0.displayTitle) },
+            selectedVersion: isChanging ? configuration.mediaSourceID : item.mediaSource.id,
+            bitrates: item.mediaSource.supportedBitrates,
+            selectedBitrate: configuration.requestedBitrate,
+            resolutions: item.baseItem.mediaType == .video ? PlaybackResolution.allCases : [],
+            selectedResolution: configuration.maxResolution
         )
     }
 
     private static func subtitleDetail(for stream: MediaStream) -> String? {
         var details: [String] = []
 
-        if stream.isForced == true {
+        if stream.isForcedSubtitle {
             details.append(L10n.forced)
         }
 
@@ -438,22 +508,61 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
         return details.isEmpty ? nil : details.joined(separator: " · ")
     }
 
-    private func audioMenu(for item: MediaPlayerItem) -> UIMenu? {
-        let streams = item.audioStreams.filter { ($0.index ?? -1) >= 0 }
-        guard streams.count > 1 else { return nil }
+    private func updateMenus(_ model: MenuModel?) {
+        guard let model else {
+            playerViewController.transportBarCustomMenuItems = []
+            return
+        }
 
-        let selected = item.selectedAudioStreamIndex
+        playerViewController.transportBarCustomMenuItems = [
+            subtitleMenu(model),
+            audioMenu(model),
+            qualityMenu(model),
+        ]
+            .compactMap(\.self)
+    }
 
-        let tracks = streams.map { stream in
-            let index = stream.index ?? -1
+    // Actions look up the session's current item when chosen, as the stream may be replaced while a menu is open.
 
-            return UIAction(
-                title: stream.displayTitle ?? L10n.unknown,
-                state: index == selected ? .on : .off
-            ) { [weak item] _ in
-                guard let item, item.selectedAudioStreamIndex != index else { return }
+    private func subtitleMenu(_ model: MenuModel) -> UIMenu? {
+        guard model.subtitles.isNotEmpty else { return nil }
 
-                item.selectedAudioStreamIndex = index
+        let selected = model.selectedSubtitle
+
+        let off = UIAction(title: L10n.off, state: selected < 0 ? .on : .off) { [weak mediaSession] _ in
+            mediaSession?.selectTracks(audio: nil, subtitle: -1)
+        }
+
+        let tracks = model.subtitles.map { track in
+            UIAction(
+                title: track.title,
+                subtitle: track.detail,
+                state: track.index == selected ? .on : .off
+            ) { [weak mediaSession] _ in
+                // Choosing the selected track again retries a failed one.
+                mediaSession?.selectTracks(audio: nil, subtitle: track.index)
+            }
+        }
+
+        return UIMenu(
+            title: L10n.subtitles,
+            image: UIImage(systemName: selected >= 0 ? "captions.bubble.fill" : "captions.bubble"),
+            options: [.singleSelection],
+            children: [off] + tracks
+        )
+    }
+
+    private func audioMenu(_ model: MenuModel) -> UIMenu? {
+        guard model.audio.count > 1 else { return nil }
+
+        let tracks = model.audio.map { track in
+            UIAction(
+                title: track.title,
+                state: track.index == model.selectedAudio ? .on : .off
+            ) { [weak mediaSession] _ in
+                guard track.index != model.selectedAudio else { return }
+
+                mediaSession?.selectTracks(audio: track.index, subtitle: nil)
             }
         }
 
@@ -465,20 +574,18 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
         )
     }
 
-    private func qualityMenu(for item: MediaPlayerItem) -> UIMenu? {
+    private func qualityMenu(_ model: MenuModel) -> UIMenu? {
         var sections: [UIMenuElement] = []
 
-        let versions = item.baseItem.mediaSources ?? []
-
-        if versions.count > 1 {
-            let actions = versions.map { version in
+        if model.versions.count > 1 {
+            let actions = model.versions.map { version in
                 UIAction(
-                    title: version.displayTitle,
-                    state: version.id == item.mediaSource.id ? .on : .off
-                ) { [weak self, weak item] _ in
-                    guard let self, let item, version.id != item.mediaSource.id else { return }
+                    title: version.title,
+                    state: version.id == model.selectedVersion ? .on : .off
+                ) { [weak mediaSession] _ in
+                    guard version.id != model.selectedVersion, let mediaSession, let item = mediaSession.menuItem else { return }
 
-                    var intent = item.resumingIntent(at: mediaSession.seconds)
+                    var intent = mediaSession.isChangingStream ? mediaSession.intent : item.resumingIntent(at: mediaSession.seconds)
                     intent.configuration.selectMediaSource(id: version.id)
                     mediaSession.playNewItem(intent: intent)
                 }
@@ -487,32 +594,30 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
             sections.append(UIMenu(title: L10n.version, options: [.singleSelection], children: actions))
         }
 
-        let bitrates = item.mediaSource.supportedBitrates
-
-        if bitrates.isNotEmpty {
-            let actions = bitrates.map { bitrate in
+        if model.bitrates.isNotEmpty {
+            let actions = model.bitrates.map { bitrate in
                 UIAction(
-                    title: Self.bitrateTitle(bitrate),
-                    state: bitrate == item.configuration.requestedBitrate ? .on : .off
-                ) { [weak self] _ in
-                    guard let self, bitrate != mediaSession.playbackItem?.configuration.requestedBitrate else { return }
+                    title: Self.title(for: bitrate),
+                    state: bitrate == model.selectedBitrate ? .on : .off
+                ) { [weak mediaSession] _ in
+                    guard bitrate != model.selectedBitrate else { return }
 
-                    mediaSession.setBitrate(bitrate: bitrate)
+                    mediaSession?.setBitrate(bitrate: bitrate)
                 }
             }
 
             sections.append(UIMenu(title: L10n.playbackQuality, options: [.singleSelection], children: actions))
         }
 
-        if item.baseItem.mediaType == .video {
-            let actions = PlaybackResolution.allCases.map { resolution in
+        if model.resolutions.isNotEmpty {
+            let actions = model.resolutions.map { resolution in
                 UIAction(
                     title: resolution == .max ? L10n.maximum : "\(resolution.rawValue)p",
-                    state: resolution == item.configuration.maxResolution ? .on : .off
-                ) { [weak self] _ in
-                    guard let self, resolution != mediaSession.playbackItem?.configuration.maxResolution else { return }
+                    state: resolution == model.selectedResolution ? .on : .off
+                ) { [weak mediaSession] _ in
+                    guard resolution != model.selectedResolution else { return }
 
-                    mediaSession.setResolution(resolution: resolution)
+                    mediaSession?.setResolution(resolution: resolution)
                 }
             }
 
@@ -528,7 +633,7 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
         )
     }
 
-    private static func bitrateTitle(_ bitrate: PlaybackBitrate) -> String {
+    private static func title(for bitrate: PlaybackBitrate) -> String {
         switch bitrate {
         case .auto:
             L10n.auto
@@ -546,8 +651,22 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
     private func updateContextualActions() {
         var actions: [(id: String, action: UIAction)] = []
 
-        if let next = nextItemAction() {
-            actions.append(next)
+        if let item = mediaSession.playbackItem, mediaSession.state == .playback {
+            let segments = item.overlayActions.actions
+            let next = mediaSession.queue?.nextItem
+
+            actions = segments.compactMap { segment in
+                // Credits roll into the next item instead when one is queued.
+                if segment.segmentType == .outro, !segment.isAutomatic, next != nil {
+                    return nil
+                }
+
+                return ("segment:\(segment.id)", Self.contextualAction(for: segment))
+            }
+
+            if let next, let action = nextItemAction(next, isInCredits: segments.contains { $0.segmentType == .outro }) {
+                actions.append(action)
+            }
         }
 
         let ids = actions.map(\.id)
@@ -557,14 +676,31 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
         playerViewController.contextualActions = actions.map(\.action)
     }
 
-    private func nextItemAction() -> (id: String, action: UIAction)? {
-        guard let next = mediaSession.queue?.nextItem,
-              mediaSession.state == .playback,
-              let duration = mediaSession.playbackState.duration ?? mediaSession.item.runtime,
-              duration > .zero else { return nil }
+    private static func contextualAction(for segment: VideoPlayerOverlayAction) -> UIAction {
+        let title: String = if segment.isAutomatic {
+            L10n.keepWatching
+        } else {
+            switch segment.segmentType {
+            case .intro:
+                L10n.skipIntro
+            case .outro:
+                L10n.skipCredits
+            default:
+                L10n.skip
+            }
+        }
 
-        let position = mediaSession.seconds
-        guard duration - position <= Self.nextItemLeadTime else { return nil }
+        let perform = segment.action
+
+        return UIAction(title: title, image: UIImage(systemName: segment.isAutomatic ? "play.fill" : "forward.end.fill")) { _ in
+            perform()
+        }
+    }
+
+    private func nextItemAction(_ next: PlaybackIntent, isInCredits: Bool) -> (id: String, action: UIAction)? {
+        guard let duration = mediaSession.playbackState.duration ?? mediaSession.item.runtime,
+              duration > .zero,
+              isInCredits || duration - mediaSession.seconds <= Self.nextItemLeadTime else { return nil }
 
         let title = next.item.type == .episode ? L10n.nextEpisode : L10n.nextItem
 
@@ -599,47 +735,66 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
             return
         }
 
-        let runtime = item.baseItem.runtime
-
-        playerItem.navigationMarkerGroups = [Self.markerGroup(for: chapters, runtime: runtime, artwork: [:])]
-
-        let imageURLs = chapters.enumerated().compactMap { offset, chapter in
-            chapter.imageSource?.url.map { (offset, $0) }
+        if chapterArtwork.itemID != item.baseItem.id {
+            chapterArtwork = (item.baseItem.id, [:])
         }
 
-        guard imageURLs.isNotEmpty else { return }
+        let runtime = item.baseItem.runtime
+
+        playerItem.navigationMarkerGroups = [Self.markerGroup(for: chapters, runtime: runtime, artwork: chapterArtwork.images)]
+
+        let missing = chapters.compactMap(\.imageSource?.url).filter { chapterArtwork.images[$0] == nil }
+        guard missing.isNotEmpty else { return }
 
         markerTask = Task { [weak self, weak playerItem] in
-            var artwork: [Int: Data] = [:]
+            await withTaskGroup(of: (URL, Data?).self) { group in
+                var remaining = missing.makeIterator()
 
-            await withTaskGroup(of: (Int, Data?).self) { group in
-                for (offset, url) in imageURLs {
-                    group.addTask {
-                        guard let (data, response) = try? await URLSession.shared.data(from: url),
-                              (response as? HTTPURLResponse)?.statusCode == 200,
-                              UIImage(data: data) != nil else { return (offset, nil) }
+                func addNext() {
+                    guard let url = remaining.next() else { return }
 
-                        return (offset, data)
-                    }
+                    group.addTask { await (url, Self.downloadArtwork(from: url)) }
                 }
 
-                for await (offset, data) in group {
-                    if let data {
-                        artwork[offset] = data
-                    }
+                for _ in 0 ..< Self.concurrentArtworkDownloads {
+                    addNext()
+                }
+
+                for await (url, data) in group {
+                    guard !Task.isCancelled else { return }
+
+                    self?.chapterArtwork.images[url] = data
+                    addNext()
                 }
             }
 
-            guard !Task.isCancelled, artwork.isNotEmpty, let self, let playerItem, playerItem === markedPlayerItem else { return }
+            guard !Task.isCancelled, let self, let playerItem, playerItem === markedPlayerItem else { return }
 
-            playerItem.navigationMarkerGroups = [Self.markerGroup(for: chapters, runtime: runtime, artwork: artwork)]
+            playerItem.navigationMarkerGroups = [Self.markerGroup(for: chapters, runtime: runtime, artwork: chapterArtwork.images)]
         }
+    }
+
+    private static let concurrentArtworkDownloads = 3
+
+    /// Downloads a chapter image and shrinks it to the size of a marker thumbnail.
+    @concurrent
+    private nonisolated static func downloadArtwork(from url: URL) async -> Data? {
+        guard let (data, response) = try? await URLSession.shared.data(from: url),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                  kCGImageSourceCreateThumbnailFromImageAlways: true,
+                  kCGImageSourceThumbnailMaxPixelSize: 320,
+              ] as CFDictionary)
+        else { return nil }
+
+        return UIImage(cgImage: thumbnail).jpegData(compressionQuality: 0.8)
     }
 
     private static func markerGroup(
         for chapters: [ChapterInfo.FullInfo],
         runtime: Duration?,
-        artwork: [Int: Data]
+        artwork: [URL: Data]
     ) -> AVNavigationMarkersGroup {
         let markers = chapters.enumerated().map { offset, chapter in
             let start = chapter.startSeconds
@@ -657,7 +812,7 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
             title.extendedLanguageTag = "und"
             metadata.append(title)
 
-            if let data = artwork[offset], let image = UIImage(data: data), let jpeg = image.jpegData(compressionQuality: 0.8) {
+            if let url = chapter.imageSource?.url, let jpeg = artwork[url] {
                 let artworkItem = AVMutableMetadataItem()
                 artworkItem.identifier = .commonIdentifierArtwork
                 artworkItem.value = jpeg as NSData
@@ -691,31 +846,24 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
 
     /// Keeps Jellyfin's track configuration in sync when a system menu changes the selection.
     private func syncSystemSelection(_ option: AVMediaSelectionOption?, in group: AVMediaSelectionGroup) {
-        guard let item = mediaSession.playbackItem, mediaSession.can(.controlPlayback) else { return }
+        guard let item = mediaSession.playbackItem else { return }
 
         let isAudio = group.options.contains { $0.hasMediaCharacteristic(.audible) }
         let streams = isAudio ? item.audioStreams : item.subtitleStreams
-
-        guard let option else {
-            if !isAudio, item.subtitlesEnabled {
-                item.setSubtitlesEnabled(false)
-            }
-            return
+        let playerIndex = option.flatMap { group.options.firstIndex(of: $0) }
+        let index = playerIndex.flatMap { playerIndex in
+            streams.first { item.indexMap.playerIndex(for: $0.index) == playerIndex }?.index
         }
-        guard let playerIndex = group.options.firstIndex(of: option),
-              let stream = streams.first(where: { item.indexMap.playerIndex(for: $0.index) == playerIndex }),
-              let index = stream.index else { return }
 
         if isAudio {
-            if item.selectedAudioStreamIndex != index {
-                item.selectedAudioStreamIndex = index
-            }
-        } else if Self.selectedSubtitleIndex(item) != index {
-            item.setSubtitleTrack(index: index, secondary: false)
+            guard let index, index != item.selectedAudioStreamIndex else { return }
 
-            if !item.subtitlesEnabled {
-                item.setSubtitlesEnabled(true)
-            }
+            mediaSession.selectTracks(audio: index, subtitle: nil)
+        } else {
+            // No option means the system turned subtitles off.
+            guard let subtitle = option == nil ? -1 : index, subtitle != item.effectiveSubtitleStreamIndex else { return }
+
+            mediaSession.selectTracks(audio: nil, subtitle: subtitle)
         }
     }
 
@@ -729,6 +877,74 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
 
             // Keep the session timeline current after native scrubbing instead of waiting for the next tick.
             mediaSession.playerDidUpdatePosition(.seconds(targetTime.seconds), from: engine)
+        }
+    }
+}
+
+// MARK: - Overlay
+
+/// Drawn above the video and below the system controls.
+private struct NativePlayerOverlay: View {
+
+    let mediaSession: MediaSession
+    let subtitles: ExternalSubtitlePresentation
+
+    private var subtitleMessage: String? {
+        switch subtitles.state {
+        case .loading:
+            L10n.preparingSubtitles
+        case .failed:
+            L10n.unableToLoadSubtitles
+        case .idle, .ready:
+            nil
+        }
+    }
+
+    @ContentBuilder
+    var body: some View {
+        ExternalSubtitleOverlay(presentation: subtitles)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .top) {
+                VStack(spacing: 16) {
+                    TransientNote(trigger: subtitles.state, message: subtitleMessage)
+
+                    TransientNote(trigger: mediaSession.commandError, message: mediaSession.commandError)
+                }
+                .padding(.top, 40)
+            }
+    }
+}
+
+/// A short message that leaves by itself. It is shown anew whenever \`trigger\` changes.
+private struct TransientNote<Trigger: Equatable>: View {
+
+    let trigger: Trigger
+    let message: String?
+
+    @State
+    private var isPresented = false
+
+    @ContentBuilder
+    var body: some View {
+        ZStack {
+            if isPresented, let message {
+                Text(message)
+                    .font(.caption)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 12)
+                    .background(.thinMaterial, in: Capsule())
+            }
+        }
+        .task(id: trigger) {
+            isPresented = message != nil
+
+            do {
+                try await Task.sleep(for: .seconds(5))
+            } catch {
+                return
+            }
+
+            isPresented = false
         }
     }
 }

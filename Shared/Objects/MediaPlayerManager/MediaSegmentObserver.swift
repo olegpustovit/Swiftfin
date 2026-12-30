@@ -235,7 +235,13 @@ final class MediaSegmentObserver {
 
         publishedButton = (id, active.deadline)
 
-        store.publish(.init(id: id, action: active.action == .skip ? keep : perform, onDismiss: keep) {
+        store.publish(.init(
+            id: id,
+            segmentType: active.segment.type,
+            isAutomatic: active.action == .skip,
+            action: active.action == .skip ? keep : perform,
+            onDismiss: keep
+        ) {
             if active.action == .ask {
                 Label(L10n.skip, systemImage: "forward.end.fill")
             } else {

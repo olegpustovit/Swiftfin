@@ -33,7 +33,9 @@ final class MediaPlayerItem {
                 temporarySubtitleTracks = nil
                 segments = nil
                 temporaryFiles.remove()
-            } else if oldValue == nil, let previewImageProvider {
+            } else if oldValue == nil,
+                      let previewImageProvider,
+                      (mediaSession?.player as? AVMediaPlayer)?.usesSystemInterface != true {
                 temporaryFiles.download(for: previewImageProvider)
             }
         }
