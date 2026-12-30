@@ -44,7 +44,7 @@ struct MediaTrackIndexMap: Equatable {
             }
         } else {
             let embeddedAudioStreams = mediaStreams.filter { $0.type == .audio && $0.isExternal != true }
-            let embeddedSubtitleStreams = mediaStreams.filter { $0.type == .subtitle && $0.isExternal != true }
+            let embeddedSubtitleStreams = mediaStreams.filter { $0.type == .subtitle && $0.isExternal != true && !$0.isSidecarSubtitle }
 
             for (playerIndex, stream) in embeddedAudioStreams.enumerated() {
                 guard let jellyfinIndex = stream.index else { continue }

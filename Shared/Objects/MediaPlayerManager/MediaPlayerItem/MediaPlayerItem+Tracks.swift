@@ -6,6 +6,7 @@
 // Copyright (c) 2026 Jellyfin & Jellyfin Contributors
 //
 
+import Foundation
 import JellyfinAPI
 
 extension MediaPlayerItem {
@@ -49,6 +50,7 @@ extension MediaPlayerItem {
         set {
             configuration.subtitleOffset = newValue
             (mediaSession?.player as? MediaPlayerOffsetProviding)?.setOffset(newValue, for: .subtitle)
+            (mediaSession?.player as? AVMediaPlayer)?.updateExternalSubtitleCues()
         }
     }
 
@@ -145,13 +147,25 @@ extension MediaPlayerItem {
     }
 
     private var defaultSubtitleTrackIndex: Int {
-        if let index = mediaSource.defaultSubtitleStreamIndex,
-           index >= 0,
-           subtitleStreams.contains(where: { $0.index == index }) {
-            return index
+        let tracks = subtitleStreams.filter { ($0.index ?? -1) >= 0 }
+        guard let preferred = tracks.first(where: { $0.index == mediaSource.defaultSubtitleStreamIndex }) ?? tracks.first else { return -1 }
+
+        func languageCode(_ stream: MediaStream) -> String? {
+            guard let language = stream.language else { return nil }
+
+            let code = Locale.Language(identifier: language).languageCode
+            return code?.identifier(.alpha2) ?? code?.identifier(.alpha3) ?? language.lowercased()
         }
 
-        return subtitleStreams.first { ($0.index ?? -1) >= 0 }?.index ?? -1
+        if preferred.isForcedSubtitle,
+           let language = languageCode(preferred),
+           language != "und",
+           language != "zxx",
+           let full = tracks.first(where: { !$0.isForcedSubtitle && languageCode($0) == language }) {
+            return full.index ?? -1
+        }
+
+        return preferred.index ?? -1
     }
 
     func setSubtitleTrack(index: Int, secondary: Bool) {
