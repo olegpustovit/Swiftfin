@@ -19,7 +19,8 @@ final class MediaSession {
 
     typealias ItemResolver = @MainActor (PlaybackIntent, PlaybackProfile, UserSession) async throws -> MediaPlayerItem
 
-    private let resolveItem: ItemResolver
+    private let resolveItem: ItemResolver?
+    private let bitrateCache = MediaPlayerItemResolver.BitrateCache()
 
     @CasePathable
     enum Action {
@@ -27,7 +28,7 @@ final class MediaSession {
         case cancel
         case error
         case _resolve(intent: PlaybackIntent, id: UUID)
-        case _beginPlayback
+        case _beginPlayback(id: UUID)
 
         var transition: Transition {
             switch self {
@@ -75,6 +76,7 @@ final class MediaSession {
 
     let id = UUID()
     var commandError: String?
+    private(set) var failureMessage: String?
     private(set) var intent: PlaybackIntent
     private(set) var isSeeking = false
     private var isAdvancingQueue = false
@@ -148,6 +150,69 @@ final class MediaSession {
         player?.playbackLocation == .remote
     }
 
+    private struct StreamChange {
+
+        let item: MediaPlayerItem
+        let previous: PlaybackIntent
+    }
+
+    private enum StartupKind {
+
+        case initial
+        case withoutSubtitles
+        case replacement
+        case rollback
+        case handoff
+
+        var isStreamChange: Bool {
+            self == .replacement || self == .rollback
+        }
+    }
+
+    private enum StartupError: Error {
+
+        case timedOut
+    }
+
+    private struct StartupWindow {
+
+        let timeout: Duration
+        let hardDeadline: ContinuousClock.Instant
+        var deadline: ContinuousClock.Instant
+        var sawDuration = false
+        var sawSeekability = false
+
+        init(timeout: Duration) {
+            let now = ContinuousClock.now
+            self.timeout = timeout
+            hardDeadline = now.advanced(by: timeout * 2)
+            deadline = now.advanced(by: timeout)
+        }
+
+        mutating func recordProgress() {
+            deadline = min(hardDeadline, ContinuousClock.now.advanced(by: timeout))
+        }
+    }
+
+    private var streamChange: StreamChange?
+
+    var isChangingStream: Bool {
+        streamChange != nil
+    }
+
+    var menuItem: MediaPlayerItem? {
+        streamChange?.item ?? playbackItem
+    }
+
+    @ObservationIgnored
+    private var startupKind: StartupKind = .initial
+    @ObservationIgnored
+    private var startupWatchdog: AnyCancellable?
+    @ObservationIgnored
+    private var startupWindow: StartupWindow?
+    @ObservationIgnored
+    private var resolutionError: Error?
+
     @ObservationIgnored
     private var handoffRecovery: (player: any MediaPlayer, intent: PlaybackIntent)?
     @ObservationIgnored
@@ -167,6 +232,10 @@ final class MediaSession {
     private var resolutionID = UUID()
     @ObservationIgnored
     private var resolutionTask: AnyCancellable?
+    @ObservationIgnored
+    private var isBeginningPlayback = false
+    @ObservationIgnored
+    private var acceptsInitialPosition = false
     @ObservationIgnored
     private var queueAdvanceTask: AnyCancellable?
     @ObservationIgnored
@@ -269,7 +338,7 @@ final class MediaSession {
         intent: PlaybackIntent,
         userSession: UserSession,
         reportQueue: MediaPlaybackReportQueue,
-        resolveItem: @escaping ItemResolver = { try await MediaPlayerItemResolver.resolve($0, for: $1, userSession: $2) }
+        resolveItem: ItemResolver? = nil
     ) {
         self.intent = intent
         self.userSession = userSession
@@ -280,8 +349,18 @@ final class MediaSession {
         progressReporter.mediaSession = self
 
         lifecycleObservation = core.statePublisher.sink { [weak self] state in
-            if state == .error || state == .stopped {
-                self?.tearDown()
+            guard let self else { return }
+
+            switch state {
+            case .playback where isBeginningPlayback:
+                isBeginningPlayback = false
+                reportPlaybackStarted()
+
+            case .error where failureMessage != nil, .stopped:
+                tearDown()
+
+            default:
+                break
             }
         }
     }
@@ -320,8 +399,22 @@ final class MediaSession {
             return nil
         }
 
+        if let menuItem,
+           let itemID = menuItem.baseItem.id,
+           itemID == intent.item.id,
+           let sourceID = intent.configuration.mediaSourceID,
+           isChangingStream || can(.controlPlayback) {
+            // A version choice resets that source's track indices and offsets, but does not
+            // discard quality changes already requested for the same item.
+            var nextIntent = currentIntent()
+            guard sourceID != nextIntent.configuration.mediaSourceID else { return nil }
+
+            nextIntent.configuration.selectMediaSource(id: sourceID)
+            return replaceStream(with: nextIntent, replacing: menuItem)
+        }
+
         var nextIntent = intent
-        if let playbackItem {
+        if let playbackItem = menuItem {
             nextIntent.configuration.continuation = MediaPlaybackContinuation(
                 item: playbackItem.baseItem,
                 source: playbackItem.mediaSource,
@@ -348,52 +441,66 @@ final class MediaSession {
         if player.playbackLocation == .local {
             localPlayer = player
         }
-        return resolve(snapshot, using: destination)
+        return resolve(snapshot, using: destination, kind: .handoff)
     }
 
     @discardableResult
     func returnToLocalPlayback() -> Task<Void, Never>? {
         guard can(.returnToLocalPlayback), let localPlayer else { return nil }
 
+        let snapshot = handoffRecovery?.intent ?? currentIntent()
         handoffRecovery = nil
-        return resolve(currentIntent(), using: localPlayer)
+        return resolve(snapshot, using: localPlayer, kind: .handoff)
     }
 
     private func currentIntent() -> PlaybackIntent {
-        guard let playbackItem else { return intent }
+        guard !isChangingStream, let playbackItem else { return intent }
 
-        var intent = playbackItem.resumingIntent(at: seconds)
+        var intent = playbackItem.resumingIntent(at: progressPosition)
         intent.queue = queue
         return intent
     }
 
     /// A single cancellable request owns installation. Superseded results cannot restart playback.
     @discardableResult
-    private func resolve(_ intent: PlaybackIntent, using destination: any MediaPlayer? = nil) -> Task<Void, Never>? {
+    private func resolve(
+        _ intent: PlaybackIntent,
+        using destination: any MediaPlayer? = nil,
+        kind: StartupKind = .initial
+    ) -> Task<Void, Never>? {
         guard let player, state != .stopped else { return nil }
 
         var intent = intent
         intent.queue = queue
 
+        failureMessage = nil
+        isBeginningPlayback = false
         core.cancelAll()
         playbackTransitions.reset()
         resolutionTask = nil
+        stopStartupWatchdog()
         queueAdvanceTask = nil
         isAdvancingQueue = false
 
         let id = UUID()
         resolutionID = id
+        resolutionError = nil
         commandError = nil
+        startupKind = kind
+        if !kind.isStreamChange {
+            streamChange = nil
+        }
 
+        let hadItem = playbackItem != nil
         progressReporter.stop()
         discardUnstartedItem()
         playbackItem?.mediaSession = nil
         playbackItem = nil
         hasReportedPlayback = false
 
-        resetPlayback()
-        player.pause()
+        resetPlayback(position: intent.configuration.startPosition(for: intent.item))
         if let destination {
+            player.pause()
             player.mediaSession = nil
             playbackTransitions.stopPictureInPicture()
             let previousTransfer = transferTask
@@ -409,22 +516,32 @@ final class MediaSession {
             }
             self.player = destination
             destination.mediaSession = self
+        } else if hadItem {
+            // No old stream (even a not-yet-ready one) may survive a superseding request.
+            player.stop()
         }
         let destinationPlayer = destination ?? player
         self.intent = intent
+        startStartupWatchdog(id: id, timeout: startupTimeout)
 
         let core = core
-
         let task = Task { [weak self] in
+            guard self?.resolutionID == id, self?.state != .stopped else { return }
+
             // Await the macro's committed preparing state before loading the engine.
             // The manager binds Now Playing/audio before load can start producing audio.
             try? await core.send(\._resolve, (intent: intent, id: id))
 
-            guard !Task.isCancelled,
-                  let self,
-                  resolutionID == id,
-                  state == .preparing,
-                  let item = playbackItem else { return }
+            guard !Task.isCancelled, let self, resolutionID == id, state == .preparing else { return }
+
+            // Run failure recovery after the macro has released the resolution transition.
+            if let error = resolutionError {
+                resolutionError = nil
+                fail(error)
+                return
+            }
+
+            guard let item = playbackItem else { return }
 
             destinationPlayer.load(item)
 
@@ -439,8 +556,6 @@ final class MediaSession {
             if playbackState.isReady {
                 beginPlayback()
             }
-
-            item.activate()
         }
 
         resolutionTask = task.asAnyCancellable()
@@ -471,19 +586,32 @@ final class MediaSession {
             if self.transferID == transferID {
                 transferTask = nil
             }
-            let resolvedIntent = try await queue?.resolve(intent, userSession: userSession) ?? intent
+            let resolvedIntent = if startupKind.isStreamChange {
+                intent
+            } else {
+                try await queue?.resolve(intent, userSession: userSession) ?? intent
+            }
             try Task.checkCancellation()
             guard resolutionID == id, state != .stopped else { return }
 
             self.intent = resolvedIntent
-            let item = try await resolveItem(resolvedIntent, player.playbackProfile, userSession)
+            let item = if let resolveItem {
+                try await resolveItem(resolvedIntent, player.playbackProfile, userSession)
+            } else {
+                try await MediaPlayerItemResolver.resolve(
+                    resolvedIntent,
+                    for: player.playbackProfile,
+                    userSession: userSession,
+                    bitrateCache: bitrateCache
+                )
+            }
             guard !Task.isCancelled, resolutionID == id, state != .stopped else {
                 await MediaProgressReporter.discard(item, session: userSession)
                 return
             }
 
-            player.stop()
-            timeline.reset(position: item.baseItem.startSeconds ?? .zero)
+            startupWindow?.recordProgress()
+            timeline.reset(position: item.configuration.startPosition(for: item.baseItem))
             publishTimeline()
 
             playbackItem = item
@@ -494,7 +622,8 @@ final class MediaSession {
         } catch {
             guard resolutionID == id, !Task.isCancelled, state != .stopped else { return }
 
-            fail(error)
+            // The caller handles this after StateCore commits .preparing.
+            resolutionError = error
         }
     }
 
@@ -505,17 +634,37 @@ final class MediaSession {
     }
 
     func playerDidFail(_ error: Error, from player: any MediaPlayer) {
-        guard self.player === player, playbackItem != nil else { return }
+        guard self.player === player, playbackItem != nil, state == .preparing || state == .playback else { return }
 
         fail(error)
     }
 
     private func fail(_ error: Error) {
-        guard state != .stopped, state != .error else { return }
+        guard state != .stopped, failureMessage == nil else { return }
 
+        let diagnostic = error as NSError
+        logger.error("Playback failed (domain: \(diagnostic.domain), code: \(diagnostic.code))")
+
+        if startupKind == .replacement, !hasReportedPlayback, let streamChange {
+            var previous = streamChange.previous
+            // Don't immediately reapply a failed automatic selection when the restored item activates.
+            if previous.configuration.followsSystemAudioPreferences,
+               intent.configuration.followsSystemAudioPreferences,
+               previous.configuration.audioStreamIndex != intent.configuration.audioStreamIndex {
+                previous.configuration.selectTracks(audio: previous.configuration.audioStreamIndex)
+            }
+            if previous.configuration.followsSystemCaptionPreferences,
+               intent.configuration.followsSystemCaptionPreferences,
+               previous.configuration.subtitleStreamIndex != intent.configuration.subtitleStreamIndex {
+                previous.configuration.selectTracks(subtitle: previous.configuration.subtitleStreamIndex ?? -1)
+            }
+            resolve(previous, kind: .rollback)
+            commandError = L10n.playbackStreamChangeFailed
+            return
+        }
         if let recovery = handoffRecovery {
             handoffRecovery = nil
-            resolve(recovery.intent, using: recovery.player)
+            resolve(recovery.intent, using: recovery.player, kind: .handoff)
             commandError = L10n.unableToTransferPlayback
             return
         }
@@ -524,16 +673,99 @@ final class MediaSession {
             commandError = L10n.remotePlaybackFailed
             return
         }
+        if error is StartupError, startupKind == .initial, usesBurnedInSubtitle {
+            var retryIntent = intent
+            retryIntent.configuration.selectTracks(subtitle: -1, secondary: -1)
+            resolve(retryIntent, kind: .withoutSubtitles)
+            commandError = L10n.playbackRetriedWithoutSubtitles
+            return
+        }
         if can(.controlPlayback) {
             intent = currentIntent()
             intent.configuration.startSeconds = observedSeconds
         }
 
-        logger.error("Playback failed: \(error.localizedDescription)")
-        core.send(\.error, error)
+        let message: String = if startupKind == .rollback {
+            L10n.playbackStreamRestoreFailed
+        } else if error is StartupError {
+            L10n.playbackStartTimedOut
+        } else if (error as? URLError)?.code == .timedOut {
+            L10n.networkTimedOut
+        } else {
+            L10n.unableToLoadThisItem
+        }
+        core.cancelAll()
+        failureMessage = message
+        core.send(\.error, ErrorMessage(message))
+    }
+
+    private var usesBurnedInSubtitle: Bool {
+        if let playbackItem {
+            guard let index = playbackItem.selectedSubtitleStreamIndex, index >= 0 else { return false }
+
+            return playbackItem.subtitleStreams.contains { $0.index == index && $0.deliveryMethod == .encode }
+        }
+
+        // Before negotiation finishes, use the requested track and profile. If the codec is also
+        // supported without burn-in, wait for the server to confirm the actual delivery method.
+        guard let player, let source = intent.mediaSource else { return false }
+
+        var configuration = intent.configuration
+        configuration.prepare(for: intent.item, source: source, profile: player.playbackProfile)
+        guard let index = configuration.subtitleStreamIndex,
+              index >= 0,
+              let stream = source.mediaStreams?.first(where: { $0.type == .subtitle && $0.index == index }) else { return false }
+
+        if stream.deliveryMethod == .encode || configuration.forceSubtitleBurnIn || player.playbackProfile.requiresHLS {
+            return true
+        }
+
+        let profile = player.playbackProfile.deviceProfile(
+            configuration: configuration,
+            maxBitrate: configuration.requestedBitrate.rawValue,
+            mediaSource: source
+        )
+        let profiles = profile.subtitleProfiles?.filter { $0.format == stream.codec } ?? []
+        return profiles.isNotEmpty && profiles.allSatisfy { $0.method == .encode }
+    }
+
+    /// First loads need extra time to negotiate and start a cold server transcode. Replacements
+    /// already have a known-good stream to fall back to. Progress buys time up to a hard cap.
+    private var startupTimeout: Duration {
+        startupKind.isStreamChange ? .seconds(25) : .seconds(75)
+    }
+
+    private func startStartupWatchdog(id: UUID, timeout: Duration) {
+        startupWindow = StartupWindow(timeout: timeout)
+        startupWatchdog = Task { [weak self] in
+            while let deadline = self?.startupWindow?.deadline {
+                do {
+                    try await Task.sleep(until: deadline, clock: .continuous)
+                } catch {
+                    return
+                }
+
+                guard let self, resolutionID == id, !Task.isCancelled, !hasReportedPlayback else { return }
+
+                if let deadline = startupWindow?.deadline, .now >= deadline {
+                    fail(StartupError.timedOut)
+                    return
+                }
+            }
+        }
+        .asAnyCancellable()
+    }
+
+    private func stopStartupWatchdog() {
+        startupWatchdog = nil
+        startupWindow = nil
     }
 
     private func tearDown() {
+        stopStartupWatchdog()
+        isBeginningPlayback = false
+        streamChange = nil
+        resolutionError = nil
         handoffRecovery = nil
         transferTask?.cancel()
         transferTask = nil
@@ -658,6 +890,17 @@ final class MediaSession {
     func playerDidUpdate(_ snapshot: PlaybackState, from player: any MediaPlayer) {
         guard self.player === player, playbackItem != nil, state == .preparing || state == .playback else { return }
 
+        if state == .preparing, !snapshot.isReady, var window = startupWindow {
+            let learnedDuration = !window.sawDuration && (snapshot.duration ?? .zero) > .zero
+            let becameSeekable = !window.sawSeekability && snapshot.isSeekable
+            if learnedDuration || becameSeekable {
+                window.sawDuration = window.sawDuration || learnedDuration
+                window.sawSeekability = window.sawSeekability || becameSeekable
+                window.recordProgress()
+                startupWindow = window
+            }
+        }
+
         if playbackState != snapshot {
             playbackState = snapshot
             if !can(.boostPlaybackSpeed) {
@@ -671,16 +914,29 @@ final class MediaSession {
     }
 
     private func beginPlayback() {
-        _beginPlayback()
+        guard !isBeginningPlayback, !hasReportedPlayback else { return }
+
+        isBeginningPlayback = true
+        _beginPlayback(id: resolutionID)
     }
 
     @Function(\Action.Cases._beginPlayback)
+    private func validateReadiness(id: UUID) throws {
+        guard resolutionID == id, playbackState.isReady, playbackItem != nil else {
+            isBeginningPlayback = false
+            throw CancellationError()
+        }
+    }
+
     private func reportPlaybackStarted() {
         guard !hasReportedPlayback, let playbackItem else { return }
 
+        stopStartupWatchdog()
+        streamChange = nil
         handoffRecovery = nil
         hasReportedPlayback = true
         progressReporter.start(playbackItem)
+        playbackItem.activate()
     }
 
     private func observeSessionIfNeeded() {
@@ -692,7 +948,16 @@ final class MediaSession {
     func playerDidUpdatePosition(_ position: Duration, from player: any MediaPlayer) {
         guard self.player === player, playbackItem != nil, state == .preparing || state == .playback else { return }
 
-        if !hasPlaybackPosition, state == .playback, position > .zero {
+        // An unready replacement can publish a provisional clock before its initial seek.
+        guard !isChangingStream || playbackState.isReady else { return }
+
+        // A provisional zero must not replace a nonzero resume position. Allow an actual
+        // seek to zero through the seek completion path below.
+        guard acceptsInitialPosition || position > .zero || observedSeconds == .zero else { return }
+
+        acceptsInitialPosition = true
+
+        if position > .zero, state == .playback {
             hasPlaybackPosition = true
         }
 
@@ -773,6 +1038,9 @@ final class MediaSession {
               timeline.completeSeek(request.id, position: position) else { return }
 
         seekTimeoutTask = nil
+        if position != nil {
+            acceptsInitialPosition = true
+        }
 
         if position == nil, timeline.pending == nil {
             commandError = L10n.unableToSeek
@@ -801,7 +1069,7 @@ final class MediaSession {
         }
     }
 
-    private func resetPlayback() {
+    private func resetPlayback(position: Duration = .zero) {
         speedBoostRate = nil
         rewindRate = nil
         seekDispatchTask = nil
@@ -809,7 +1077,8 @@ final class MediaSession {
         player?.cancelSeek()
 
         hasPlaybackPosition = false
-        timeline.reset()
+        acceptsInitialPosition = false
+        timeline.reset(position: position)
         playbackState = PlaybackState()
         publishTimeline()
     }
@@ -824,27 +1093,66 @@ final class MediaSession {
         }
     }
 
-    func setBitrate(bitrate: PlaybackBitrate) {
-        guard can(.controlPlayback) else { return }
+    func selectTracks(audio: Int? = nil, subtitle: Int? = nil) {
+        guard audio != nil || subtitle != nil, let menuItem else { return }
+        guard isChangingStream else {
+            menuItem.selectTracks(audio: audio, subtitle: subtitle)
+            return
+        }
+        guard audio == nil || menuItem.audioStreams.contains(where: { $0.index == audio }),
+              subtitle == nil || subtitle == -1 || menuItem.subtitleStreams.contains(where: { $0.index == subtitle })
+        else { return }
 
         var intent = currentIntent()
+        // The last installed menu's Jellyfin indices only identify tracks on that source.
+        guard intent.configuration.mediaSourceID == menuItem.configuration.mediaSourceID,
+              (audio != nil && audio != intent.configuration.audioStreamIndex)
+              || (subtitle != nil && subtitle != intent.configuration.subtitleStreamIndex) else { return }
+
+        intent.configuration.selectTracks(audio: audio, subtitle: subtitle)
+        replaceStream(with: intent, replacing: menuItem)
+    }
+
+    func setBitrate(bitrate: PlaybackBitrate) {
+        guard let menuItem, isChangingStream || can(.controlPlayback) else { return }
+
+        var intent = currentIntent()
+        guard intent.configuration.requestedBitrate != bitrate else { return }
+
         intent.configuration.requestedBitrate = bitrate
-        resolve(intent)
+        replaceStream(with: intent, replacing: menuItem)
     }
 
     func setResolution(resolution: PlaybackResolution) {
-        guard can(.controlPlayback) else { return }
+        guard let menuItem, isChangingStream || can(.controlPlayback) else { return }
 
         var intent = currentIntent()
+        guard intent.configuration.maxResolution != resolution else { return }
+
         intent.configuration.maxResolution = resolution
-        resolve(intent)
+        replaceStream(with: intent, replacing: menuItem)
     }
 
-    /// An item requests a new stream after changing its own playback configuration.
-    func reload(_ item: MediaPlayerItem) {
-        guard playbackItem === item, can(.controlPlayback) else { return }
+    /// An item requests a new stream; the installed item's configuration remains unchanged.
+    func reload(_ item: MediaPlayerItem, configuration: MediaPlaybackConfiguration) {
+        guard !isChangingStream, playbackItem === item, can(.controlPlayback) else { return }
 
-        resolve(item.resumingIntent(at: seconds))
+        var intent = item.resumingIntent(at: progressPosition)
+        intent.configuration = configuration
+        replaceStream(with: intent, replacing: item)
+    }
+
+    @discardableResult
+    private func replaceStream(with intent: PlaybackIntent, replacing item: MediaPlayerItem) -> Task<Void, Never>? {
+        if streamChange == nil {
+            streamChange = StreamChange(item: item, previous: item.resumingIntent(at: progressPosition))
+        }
+
+        // A chain of changes all resume from the last working stream, not the candidate's clock.
+        var intent = intent
+        intent.configuration.startSeconds = streamChange?.previous.configuration.startSeconds
+        handoffRecovery = nil
+        return resolve(intent, kind: .replacement)
     }
 }
 

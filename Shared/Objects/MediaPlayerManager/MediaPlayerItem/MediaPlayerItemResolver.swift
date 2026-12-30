@@ -14,10 +14,17 @@ import Logging
 @MainActor
 enum MediaPlayerItemResolver {
 
+    @MainActor
+    final class BitrateCache {
+
+        fileprivate var measurement: (size: PlaybackBitrateTestSize, bitrate: Int, expiration: ContinuousClock.Instant)?
+    }
+
     static func resolve(
         _ intent: PlaybackIntent,
         for profile: PlaybackProfile,
-        userSession: UserSession
+        userSession: UserSession,
+        bitrateCache: BitrateCache? = nil
     ) async throws -> MediaPlayerItem {
         try Task.checkCancellation()
         guard var initialItem = intent.entry.value else { throw ItemStore.StoreError.itemUnavailable }
@@ -46,7 +53,7 @@ enum MediaPlayerItemResolver {
         }
 
         configuration.prepare(for: item, source: initialMediaSource, profile: profile)
-        let maxBitrate = try await getMaxBitrate(configuration: configuration, userSession: userSession)
+        let maxBitrate = try await getMaxBitrate(configuration: configuration, userSession: userSession, cache: bitrateCache)
         let deviceProfile = profile.deviceProfile(
             configuration: configuration,
             maxBitrate: maxBitrate,
@@ -179,22 +186,30 @@ enum MediaPlayerItemResolver {
 
     private static func getMaxBitrate(
         configuration: MediaPlaybackConfiguration,
-        userSession: UserSession
+        userSession: UserSession,
+        cache: BitrateCache?
     ) async throws -> Int {
         guard configuration.requestedBitrate == .auto else { return configuration.requestedBitrate.rawValue }
 
         let testSize = configuration.bitrateTestSize
+        if let result = cache?.measurement, result.size == testSize, result.expiration > .now {
+            return result.bitrate
+        }
+
         let start = ContinuousClock.now
         _ = try await userSession.send(Paths.getBitrateTestBytes(size: testSize.rawValue))
+        try Task.checkCancellation()
 
         let seconds = max(start.duration(to: .now).seconds, 0.001)
         let measuredBitrate = Double(testSize.rawValue * 8) / seconds
 
-        return Int(clamp(
+        let bitrate = Int(clamp(
             measuredBitrate,
             min: Double(PlaybackBitrate.kbps420.rawValue),
             max: Double(Int32.max)
         ))
+        cache?.measurement = (testSize, bitrate, .now.advanced(by: .seconds(300)))
+        return bitrate
     }
 
     /// An abandoned resolution can have opened a live stream before a player ever loads its URL.

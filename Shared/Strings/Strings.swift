@@ -1358,12 +1358,20 @@ internal enum L10n {
   internal static let playbackQuality = L10n.tr("Localizable", "playbackQuality", fallback: "Playback quality")
   /// Force media from the server to transcode if it exceeds the selected resolution or bitrate.
   internal static let playbackQualityDescription = L10n.tr("Localizable", "playbackQualityDescription", fallback: "Force media from the server to transcode if it exceeds the selected resolution or bitrate.")
+  /// Playback took too long to start. Retrying with subtitles off.
+  internal static let playbackRetriedWithoutSubtitles = L10n.tr("Localizable", "playbackRetriedWithoutSubtitles", fallback: "Playback took too long to start. Retrying with subtitles off.")
   /// Playback speed
   internal static let playbackSpeed = L10n.tr("Localizable", "playbackSpeed", fallback: "Playback speed")
   /// %@ times normal speed - Spoken playback speed relative to normal speed.
   internal static func playbackSpeedMultiplier(_ p1: Any) -> String {
     return L10n.tr("Localizable", "playbackSpeedMultiplier", String(describing: p1), fallback: "%@ times normal speed")
   }
+  /// Playback did not start in time. Please try again or lower the playback quality.
+  internal static let playbackStartTimedOut = L10n.tr("Localizable", "playbackStartTimedOut", fallback: "Playback did not start in time. Please try again or lower the playback quality.")
+  /// Unable to change playback settings. Restoring the previous stream.
+  internal static let playbackStreamChangeFailed = L10n.tr("Localizable", "playbackStreamChangeFailed", fallback: "Unable to change playback settings. Restoring the previous stream.")
+  /// Unable to restore the previous stream. Please try again.
+  internal static let playbackStreamRestoreFailed = L10n.tr("Localizable", "playbackStreamRestoreFailed", fallback: "Unable to restore the previous stream. Please try again.")
   /// Play count
   internal static let playCount = L10n.tr("Localizable", "playCount", fallback: "Play count")
   /// Play default

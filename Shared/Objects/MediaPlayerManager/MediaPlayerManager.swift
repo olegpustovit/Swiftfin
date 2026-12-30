@@ -29,7 +29,7 @@ final class MediaPlayerManager {
     @ObservationIgnored
     private let reportQueue = MediaPlaybackReportQueue()
     @ObservationIgnored
-    private let resolveItem: MediaSession.ItemResolver
+    private let resolveItem: MediaSession.ItemResolver?
     @ObservationIgnored
     private var sessionObservation: AnyCancellable?
     @ObservationIgnored
@@ -53,7 +53,7 @@ final class MediaPlayerManager {
 
     init(
         nowPlayableObserver: any MediaSessionObserver? = nil,
-        resolveItem: @escaping MediaSession.ItemResolver = { try await MediaPlayerItemResolver.resolve($0, for: $1, userSession: $2) }
+        resolveItem: MediaSession.ItemResolver? = nil
     ) {
         self.nowPlayableObserver = nowPlayableObserver ?? NowPlayableObserver()
         self.resolveItem = resolveItem

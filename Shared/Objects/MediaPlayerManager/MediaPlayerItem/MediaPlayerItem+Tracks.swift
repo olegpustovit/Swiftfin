@@ -97,6 +97,7 @@ extension MediaPlayerItem {
             replaySubtitles?.end(apply: false)
         }
 
+        var configuration = configuration
         configuration.selectTracks(
             audio: audio,
             subtitle: subtitle,
@@ -105,8 +106,9 @@ extension MediaPlayerItem {
         )
 
         if needsRebuild {
-            mediaSession.reload(self)
+            mediaSession.reload(self, configuration: configuration)
         } else {
+            self.configuration = configuration
             if audio != nil {
                 switchTrack(type: .audio, index: newAudio)
             }
