@@ -598,9 +598,11 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
 
     // MARK: - Contextual actions
 
-    private static let nextItemLeadTime: Duration = .seconds(30)
+
+    private var contextualPlaybackItemID: ObjectIdentifier?
 
     private func updateContextualActions() {
+        let playbackItemID = mediaSession.playbackItem.map(ObjectIdentifier.init)
         var actions: [(id: String, action: UIAction)] = []
 
         if let skip = skipSegmentAction() {
@@ -612,8 +614,11 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
             // and Next Episode stays the default for a single Select press.
             if upNextOverlay != nil, !upNextCountdown.isCancelled {
                 let cancel = UIAction(title: L10n.cancel, image: UIImage(systemName: "xmark")) { [weak self] _ in
-                    self?.upNextCountdown.cancel()
-                    self?.removeUpNextOverlay()
+                    guard let self, mediaSession.playbackItem.map(ObjectIdentifier.init) == playbackItemID else { return }
+
+                    upNextCountdown.cancel()
+                    removeUpNextOverlay()
+                    updateContextualActions()
                 }
                 actions.append(("next.cancel", cancel))
             }
@@ -621,8 +626,9 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
         }
 
         let ids = actions.map(\.id)
-        guard ids != contextualActionIDs else { return }
+        guard ids != contextualActionIDs || playbackItemID != contextualPlaybackItemID else { return }
 
+        contextualPlaybackItemID = playbackItemID
         contextualActionIDs = ids
         playerViewController.contextualActions = actions.map(\.action)
     }
@@ -644,12 +650,15 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
             return nil
         }
 
-        let title = segment.type == .intro ? L10n.skipIntro : L10n.skipCredits
+        guard let title = segment.skipTitle else { return nil }
 
-        let action = UIAction(title: title, image: UIImage(systemName: "forward.end.fill")) { [weak self] _ in
+        let action = UIAction(title: title, image: UIImage(systemName: "forward.end.fill")) { [weak self, weak item] _ in
             guard let self,
+                  let item,
+                  mediaSession.playbackItem === item,
                   mediaSession.state == .playback,
                   mediaSession.canSeek,
+                  !mediaSession.isSeeking,
                   let target = segment.skipTarget(
                       at: mediaSession.seconds,
                       duration: mediaSession.playbackState.duration ?? mediaSession.item.runtime
@@ -661,41 +670,43 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
         return ("segment:\(segment.id)", action)
     }
 
+    private var activeCredits: MediaSegment? {
+        guard mediaSession.state == .playback, !mediaSession.isSeeking else { return nil }
+
+        let duration = mediaSession.playbackState.duration ?? mediaSession.item.runtime
+        return mediaSession.playbackItem?.segments?.activeOutro(at: mediaSession.seconds, duration: duration)
+    }
+
     private func nextItemAction() -> (id: String, action: UIAction)? {
-        guard let next = mediaSession.queue?.nextItem,
-              mediaSession.state == .playback,
-              let duration = mediaSession.playbackState.duration ?? mediaSession.item.runtime,
-              duration > .zero else { return nil }
-
-        let position = mediaSession.seconds
-        let isInCredits = mediaSession.playbackItem?.segments?.segments.contains {
-            $0.type == .outro && position >= $0.start && position < $0.end
-        } == true
-
-        guard isInCredits || duration - position <= Self.nextItemLeadTime else { return nil }
+        guard let item = mediaSession.playbackItem,
+              let next = mediaSession.queue?.nextItem,
+              let nextID = next.item.id,
+              activeCredits != nil else { return nil }
 
         let title = next.item.type == .episode ? L10n.nextEpisode : L10n.nextItem
-
-        let action = UIAction(title: title, image: UIImage(systemName: "forward.fill")) { [weak self] _ in
+        let action = UIAction(title: title, image: UIImage(systemName: "forward.fill")) { [weak self, weak item] _ in
             guard let self,
+                  let item,
+                  mediaSession.playbackItem === item,
                   mediaSession.canControlPlayback,
-                  let next = mediaSession.queue?.nextItem else { return }
+                  let next = mediaSession.queue?.nextItem,
+                  next.item.id == nextID,
+                  activeCredits != nil else { return }
 
             mediaSession.playNewItem(intent: next, startPlaying: true)
         }
 
-        return ("next:\(next.item.id ?? "")", action)
+        return ("next:\(nextID)", action)
     }
 
     private func updateUpNextOverlay() {
         let next = mediaSession.queue?.nextItem
         let duration = mediaSession.playbackState.duration ?? mediaSession.item.runtime
-        let position = mediaSession.seconds
-        let inCredits = mediaSession.playbackItem?.segments?.segments.contains {
-            $0.type == .outro && position >= $0.start && position < $0.end
-        } == true
-        let eligible = next != nil && mediaSession.state == .playback &&
-            !mediaSession.isSeeking && (inCredits || duration.map { $0 > .zero && $0 - position <= .seconds(10) } == true)
+        // A nonterminal credits segment can be followed by a post-credits scene.
+        let eligible = next != nil && duration.flatMap { runtime in
+            activeCredits.map { $0.end >= runtime - .seconds(1) }
+        } == true &&
+            !isPictureInPictureActive
         let autoplay = mediaSession.userSession.userData.configuration?.enableNextEpisodeAutoPlay != false
         let advance = upNextCountdown.update(
             itemID: mediaSession.item.id,

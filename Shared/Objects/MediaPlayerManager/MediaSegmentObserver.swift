@@ -66,19 +66,53 @@ final class MediaSegmentObserver: MediaSessionObserver, VideoPlayerOverlayAction
         }
     }
 
+    func activeOutro(at position: Duration, duration: Duration?) -> MediaSegment? {
+        segments.first { $0.type == .outro && $0.skipTarget(at: position, duration: duration) != nil }
+    }
+
     var overlayActions: [VideoPlayerOverlayAction] {
         guard let mediaSession,
               let item,
               mediaSession.playbackItem === item,
               mediaSession.state == .playback,
-              mediaSession.canSeek,
               !mediaSession.isSeeking else { return [] }
 
         let duration = mediaSession.playbackState.duration ?? mediaSession.item.runtime
 
-        guard let segment = segments.first(where: { $0.skipTarget(at: mediaSession.seconds, duration: duration) != nil }) else { return [] }
+        if let outro = activeOutro(at: mediaSession.seconds, duration: duration),
+           let next = mediaSession.queue?.nextItem,
+           let nextID = next.item.id {
+            let title = next.item.type == .episode ? L10n.nextEpisode : L10n.nextItem
+            return [VideoPlayerOverlayAction(id: "next:\(outro.id):\(nextID)", title: title, systemImage: "forward.fill") { [
+                weak self,
+                weak item
+            ] in
+                guard let self,
+                      let mediaSession = self.mediaSession,
+                      let item,
+                      mediaSession.playbackItem === item,
+                      mediaSession.state == .playback,
+                      mediaSession.canControlPlayback,
+                      !mediaSession.isSeeking,
+                      let next = mediaSession.queue?.nextItem,
+                      next.item.id == nextID,
+                      self.activeOutro(
+                          at: mediaSession.seconds,
+                          duration: mediaSession.playbackState.duration ?? mediaSession.item.runtime
+                      ) != nil else { return }
 
-        return [VideoPlayerOverlayAction(id: segment.id, title: L10n.skip, systemImage: "forward.end.fill") { [
+                mediaSession.playNewItem(intent: next, startPlaying: true)
+            }]
+        }
+
+        guard mediaSession.canSeek,
+              let segment = segments.first(where: {
+                  $0.skipTarget(at: mediaSession.seconds, duration: duration) != nil
+              }) else { return [] }
+
+        guard let title = segment.skipTitle else { return [] }
+
+        return [VideoPlayerOverlayAction(id: segment.id, title: title, systemImage: "forward.end.fill") { [
             weak self,
             weak item
         ] in
