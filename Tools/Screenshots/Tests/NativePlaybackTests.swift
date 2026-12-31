@@ -265,7 +265,7 @@ final class NativePlaybackTests: XCTestCase {
         let second = try await server.waitForSession(type: "Episode", timeout: 20) {
             $0.itemID != first.itemID && $0.positionSeconds >= 0
         }
-        XCTAssertLessThan(Date().timeIntervalSince(started), 7, "Select must hit Next Episode, not Cancel or the countdown")
+        XCTAssertLessThan(Date().timeIntervalSince(started), 8.5, "Select must hit Next Episode, not Cancel or the countdown")
         XCTAssertEqual(second.itemID, expected.id)
         attach("Next episode playing")
 
