@@ -500,6 +500,8 @@ struct Server {
             let fixtureFiles: Set<String> = [
                 "Test Movie (2024).mkv",
                 "HEVC Sample (2023).mp4",
+                "Sync AVC (2021).mkv",
+                "Sync HEVC (2022).mkv",
                 "Test Show S01E01.mkv",
                 "Test Show S01E02.mkv",
                 "Test Show S01E03.mkv",
