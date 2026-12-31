@@ -86,6 +86,7 @@ In the app, connect to `http://localhost:8096` and sign in as `demo` (no passwor
 | `make setup` | One-time toolchain, simulator, and test server setup (safe to re-run) |
 | `make run` | Start the server, build Debug, install and launch in the "Swiftfin Apple TV" simulator |
 | `make test` | Native player UI tests and playback regression tests |
+| `make test-playback` | Only the slow-subtitle, timing, and track switching tests |
 | `make device` | Build Release, sign, install, and launch on a paired Apple TV |
 | `make testflight` | Archive and upload a build to TestFlight |
 | `make server` / `server-stop` / `server-status` / `server-reset` | Manage the test server |

@@ -117,7 +117,7 @@ extension MediaPlayerType {
         TranscodingProfile(
             isBreakOnNonKeyFrames: true,
             context: .streaming,
-            enableSubtitlesInManifest: true,
+            enableSubtitlesInManifest: false,
             maxAudioChannels: "8",
             minSegments: 2,
             protocol: MediaStreamProtocol.hls,
@@ -162,7 +162,7 @@ extension MediaPlayerType {
             SubtitleFormat.xsub
         }
 
-        SubtitleProfile.build(method: .hls) {
+        SubtitleProfile.build(method: .external) {
             SubtitleFormat.vtt
         }
     }

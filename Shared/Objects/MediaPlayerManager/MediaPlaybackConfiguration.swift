@@ -110,6 +110,11 @@ struct MediaPlaybackConfiguration {
         continuation = nil
     }
 
+    /// Where playback starts, unless a position was requested explicitly.
+    func startPosition(for item: BaseItemDto) -> Duration {
+        max(.zero, startSeconds ?? ((item.startSeconds ?? .zero) - resumeOffset))
+    }
+
     /// Resolve choices before the server negotiates audio and burned-in subtitles.
     mutating func prepare(
         for item: BaseItemDto,
@@ -117,7 +122,7 @@ struct MediaPlaybackConfiguration {
         profile: PlaybackProfile,
         preferences: MediaPlaybackPreferences = .current
     ) {
-        startSeconds = max(.zero, startSeconds ?? ((item.startSeconds ?? .zero) - resumeOffset))
+        startSeconds = startPosition(for: item)
 
         if let continued = continuation?.selection(for: item, in: source) {
             selectTracks(

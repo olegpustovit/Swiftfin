@@ -668,6 +668,8 @@ internal enum L10n {
   internal static let jumpBackwardLength = L10n.tr("Localizable", "jumpBackwardLength", fallback: "Jump backward length")
   /// Jump forward length
   internal static let jumpForwardLength = L10n.tr("Localizable", "jumpForwardLength", fallback: "Jump forward length")
+  /// Keep Watching
+  internal static let keepWatching = L10n.tr("Localizable", "keepWatching", fallback: "Keep Watching")
   /// Kids
   internal static let kids = L10n.tr("Localizable", "kids", fallback: "Kids")
   /// kbps
@@ -954,8 +956,16 @@ internal enum L10n {
   internal static let playbackQuality = L10n.tr("Localizable", "playbackQuality", fallback: "Playback quality")
   /// Force media from the server to transcode if it exceeds the selected resolution or bitrate.
   internal static let playbackQualityDescription = L10n.tr("Localizable", "playbackQualityDescription", fallback: "Force media from the server to transcode if it exceeds the selected resolution or bitrate.")
+  /// Playback took too long to start. Retrying with subtitles off.
+  internal static let playbackRetriedWithoutSubtitles = L10n.tr("Localizable", "playbackRetriedWithoutSubtitles", fallback: "Playback took too long to start. Retrying with subtitles off.")
   /// Playback speed
   internal static let playbackSpeed = L10n.tr("Localizable", "playbackSpeed", fallback: "Playback speed")
+  /// Playback did not start in time. Please try again or lower the playback quality.
+  internal static let playbackStartTimedOut = L10n.tr("Localizable", "playbackStartTimedOut", fallback: "Playback did not start in time. Please try again or lower the playback quality.")
+  /// Unable to change playback settings. Restoring the previous stream.
+  internal static let playbackStreamChangeFailed = L10n.tr("Localizable", "playbackStreamChangeFailed", fallback: "Unable to change playback settings. Restoring the previous stream.")
+  /// Unable to restore the previous stream. Please try again.
+  internal static let playbackStreamRestoreFailed = L10n.tr("Localizable", "playbackStreamRestoreFailed", fallback: "Unable to restore the previous stream. Please try again.")
   /// Play count
   internal static let playCount = L10n.tr("Localizable", "playCount", fallback: "Play count")
   /// Play default
@@ -1040,6 +1050,8 @@ internal enum L10n {
   internal static let preferredLanguage = L10n.tr("Localizable", "preferredLanguage", fallback: "Preferred language")
   /// Premiere date
   internal static let premiereDate = L10n.tr("Localizable", "premiereDate", fallback: "Premiere date")
+  /// Preparing subtitles…
+  internal static let preparingSubtitles = L10n.tr("Localizable", "preparingSubtitles", fallback: "Preparing subtitles…")
   /// Preview
   internal static let preview = L10n.tr("Localizable", "preview", fallback: "Preview")
   /// Preview image
@@ -1514,6 +1526,8 @@ internal enum L10n {
   internal static let type = L10n.tr("Localizable", "type", fallback: "Type")
   /// Unable to find host
   internal static let unableToFindHost = L10n.tr("Localizable", "unableToFindHost", fallback: "Unable to find host")
+  /// Unable to load subtitles. Select the track to retry.
+  internal static let unableToLoadSubtitles = L10n.tr("Localizable", "unableToLoadSubtitles", fallback: "Unable to load subtitles. Select the track to retry.")
   /// Unable to load this item.
   internal static let unableToLoadThisItem = L10n.tr("Localizable", "unableToLoadThisItem", fallback: "Unable to load this item.")
   /// Unable to open Settings

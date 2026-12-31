@@ -9,7 +9,7 @@
 import JellyfinAPI
 import SwiftUI
 
-/// The "Episodes" tab of the system info panel shown by `NativePlayerViewController`.
+/// The "Episodes" tab of the system info panel shown by `NativePlayerContainerController`.
 struct NativeEpisodesInfoView: View {
 
     let mediaSession: MediaSession
@@ -97,7 +97,7 @@ struct NativeEpisodesInfoView: View {
             .buttonStyle(.card)
             .overlay(alignment: .topLeading) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(item.episodeLocator ?? item.displayTitle)
+                    Text(item.episodeLocator?.displayTitle ?? item.displayTitle)
                         .font(.caption)
                         .foregroundStyle(.secondary)
 

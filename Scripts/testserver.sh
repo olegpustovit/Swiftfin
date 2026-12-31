@@ -15,7 +15,8 @@
 #   tester / tester   administrator (used by UI tests to read sessions)
 #   demo   / (none)   regular user the app signs in with
 #
-# Libraries: Movies (multi-audio/subtitle/chapters MKV, HEVC MP4 + external subtitle), Shows (3 episodes).
+# Libraries: Movies (multi-audio/subtitle/chapters MKV, HEVC MP4 + external subtitle, two "Sync" MKVs for
+# subtitle timing tests), Shows (3 episodes). A new server listens on localhost only.
 #
 set -euo pipefail
 
@@ -115,6 +116,7 @@ generate_media() {
     local media="$DIR/media" ff fixtures
     if [[ -f "$media/.complete" ]]; then
         log "Test media already generated"
+        generate_sync_media
         return
     fi
 
@@ -216,6 +218,71 @@ EOF
     done
 
     touch "$media/.complete"
+    generate_sync_media
+}
+
+# Two 8 minute movies for the playback reliability tests: HEVC (Jellyfin serves fMP4 HLS) and H.264 (TS).
+# Every subtitle cue says when it starts, and the top of the picture encodes the frame number, so the tests
+# can compare what is on screen instead of trusting the app or the server.
+generate_sync_media() {
+    local media="$DIR/media/Movies" fixtures="$DIR/fixtures/sync" ff
+    if [[ -f "$fixtures/.complete" ]]; then return; fi
+
+    ff="$(ffmpeg_bin)"
+    mkdir -p "$fixtures"
+
+    python3 -I - "$fixtures" <<'EOF'
+import pathlib, sys
+
+def stamp(ms, separator):
+    return f"{ms // 3600000:02}:{ms // 60000 % 60:02}:{ms // 1000 % 60:02}{separator}{ms % 1000:03}"
+
+# Back to back 2 second cues starting at 0.5 s.
+for name, label in [("forced", "EN FORCED"), ("full", "EN"), ("es", "ES"), ("de", "DE")]:
+    cues = [
+        f"{i + 1}\n{stamp(start, ',')} --> {stamp(start + 2000, ',')}\n{label} {stamp(start, '.')}\n"
+        for i, start in enumerate(range(500, 478000, 2000))
+    ]
+    pathlib.Path(sys.argv[1], f"{name}.srt").write_text("\n".join(cues))
+EOF
+
+    # 16 cells across the top: white, black, then the frame number as 14 bits, most significant first.
+    local barcode="drawbox=x=0:y=0:w=1280:h=80:color=black:t=fill,drawbox=x=0:y=0:w=80:h=80:color=white:t=fill"
+    local bit
+    for bit in $(seq 0 13); do
+        barcode+=",drawbox=x=$(((15 - bit) * 80)):y=0:w=80:h=80:color=white:t=fill"
+        barcode+=":enable='eq(mod(floor(n/$((1 << bit))),2),1)'"
+    done
+
+    local name codec
+    for name in "Sync HEVC (2022)" "Sync AVC (2021)"; do
+        if [[ "$name" == *HEVC* ]]; then
+            codec=(-c:v libx265 -preset ultrafast -crf 30 -tag:v hvc1 -x265-params log-level=error)
+        else
+            codec=(-c:v libx264 -preset veryfast -crf 30)
+        fi
+
+        log "Generating $name"
+        mkdir -p "$media/$name"
+        "$ff" -hide_banner -loglevel error -y \
+            -f lavfi -i "testsrc2=size=1280x720:rate=24:duration=480" \
+            -f lavfi -i "sine=frequency=440:duration=480" \
+            -f lavfi -i "sine=frequency=880:duration=480" \
+            -i "$fixtures/forced.srt" -i "$fixtures/full.srt" -i "$fixtures/es.srt" \
+            -map 0:v -map 1:a -map 2:a -map 3 -map 4 -map 5 \
+            -vf "$barcode" "${codec[@]}" -g 48 -pix_fmt yuv420p \
+            -c:a:0 aac -b:a:0 128k -c:a:1 ac3 -b:a:1 192k -ac 2 \
+            -c:s srt \
+            -metadata:s:a:0 language=eng -metadata:s:a:1 language=fre \
+            -metadata:s:s:0 language=eng -metadata:s:s:0 title="Forced" \
+            -metadata:s:s:1 language=eng -metadata:s:s:1 title="Full" \
+            -metadata:s:s:2 language=spa \
+            -disposition:s:0 0 \
+            "$media/$name/$name.mkv"
+        cp "$fixtures/de.srt" "$media/$name/$name.de.srt"
+    done
+
+    touch "$fixtures/.complete"
 }
 
 # MARK: - Server
@@ -231,6 +298,17 @@ start() {
     [[ -x "$DIR/bin/jellyfin" ]] || die "Jellyfin not installed, run: $0 setup"
 
     mkdir -p "$DIR/data" "$DIR/cache" "$DIR/config" "$DIR/log"
+    # The accounts have known passwords: listen on localhost only.
+    [[ -f "$DIR/config/network.xml" ]] || cat >"$DIR/config/network.xml" <<'EOF'
+<?xml version="1.0" encoding="utf-8"?>
+<NetworkConfiguration>
+  <EnableIPv6>false</EnableIPv6>
+  <AutoDiscovery>false</AutoDiscovery>
+  <LocalNetworkAddresses>
+    <string>127.0.0.1</string>
+  </LocalNetworkAddresses>
+</NetworkConfiguration>
+EOF
     log "Starting Jellyfin at $URL (log: $DIR/server.out)"
     local web_args=()
     if [[ -d "$DIR/web" ]]; then web_args=(--webdir "$DIR/web"); else web_args=(--nowebclient); fi
@@ -326,6 +404,13 @@ configure() {
         api POST /Users/New '{"Name":"demo"}' >/dev/null
     fi
 
+    # Playback tests choose tracks themselves: nothing is remembered or enabled automatically for demo.
+    local demo
+    demo="$(api GET /Users | python3 -I -c 'import json,sys; print(next(u["Id"] for u in json.load(sys.stdin) if u["Name"] == "demo"))')"
+    api POST "/Users/Configuration?userId=$demo" \
+        '{"SubtitleMode":"None","PlayDefaultAudioTrack":true,"RememberAudioSelections":false,"RememberSubtitleSelections":false,"EnableNextEpisodeAutoPlay":true}' \
+        >/dev/null
+
     local existing
     existing="$(api GET /Library/VirtualFolders)"
     add_library "$existing" Movies movies "$DIR/media/Movies" true
@@ -336,7 +421,7 @@ configure() {
     for _ in $(seq 1 60); do
         sleep 2
         if api GET "/Items?Recursive=true&IncludeItemTypes=Movie,Episode" |
-            python3 -I -c 'import json,sys; sys.exit(0 if json.load(sys.stdin)["TotalRecordCount"] >= 5 else 1)'; then
+            python3 -I -c 'import json,sys; sys.exit(0 if json.load(sys.stdin)["TotalRecordCount"] >= 7 else 1)'; then
             break
         fi
     done

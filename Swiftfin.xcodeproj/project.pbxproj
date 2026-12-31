@@ -71,10 +71,8 @@
 		E1E2D7BF2E3FD936004E2E5F /* Transmission in Frameworks */ = {isa = PBXBuildFile; productRef = E1E2D7BE2E3FD936004E2E5F /* Transmission */; };
 		A51200000000000000000011 /* PlaybackState.swift in Sources */ = {isa = PBXBuildFile; fileRef = A51200000000000000000001 /* PlaybackState.swift */; };
 		A51200000000000000000012 /* SkipBackSubtitles.swift in Sources */ = {isa = PBXBuildFile; fileRef = A51200000000000000000002 /* SkipBackSubtitles.swift */; };
-		A51200000000000000000013 /* MediaTrackIndexMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = A51200000000000000000003 /* MediaTrackIndexMap.swift */; };
 		A51200000000000000000020 /* JellyfinAPI in Frameworks */ = {isa = PBXBuildFile; productRef = E1BD95B32FBE8E50001CDA57 /* JellyfinAPI */; };
 		A51200000000000000000014 /* ChapterArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = A51200000000000000000004 /* ChapterArtwork.swift */; };
-		A51200000000000000000015 /* NativeSubtitleHLS.swift in Sources */ = {isa = PBXBuildFile; fileRef = A51200000000000000000005 /* NativeSubtitleHLS.swift */; };
 		A51200000000000000000017 /* ContinueWatchingSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = A51200000000000000000007 /* ContinueWatchingSelection.swift */; };
 		A51200000000000000000016 /* MediaPlaybackContinuation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A51200000000000000000006 /* MediaPlaybackContinuation.swift */; };
 		A51200000000000000000018 /* PlaybackProgressSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = A51200000000000000000008 /* PlaybackProgressSnapshot.swift */; };
@@ -156,9 +154,7 @@
 		F2CF090E1C194AED9C84DEBA /* Swiftfin tvOS Screenshots.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "Swiftfin tvOS Screenshots.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		A51200000000000000000001 /* PlaybackState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Objects/MediaPlayerManager/PlaybackState.swift; sourceTree = SOURCE_ROOT; };
 		A51200000000000000000002 /* SkipBackSubtitles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Objects/MediaPlayerManager/SkipBackSubtitles.swift; sourceTree = SOURCE_ROOT; };
-		A51200000000000000000003 /* MediaTrackIndexMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Objects/MediaPlayerManager/MediaTrackIndexMap.swift; sourceTree = SOURCE_ROOT; };
 		A51200000000000000000004 /* ChapterArtwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Objects/MediaPlayerManager/ChapterArtwork.swift; sourceTree = SOURCE_ROOT; };
-		A51200000000000000000005 /* NativeSubtitleHLS.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Objects/MediaPlayerManager/NativeSubtitleHLS.swift; sourceTree = SOURCE_ROOT; };
 		A51200000000000000000007 /* ContinueWatchingSelection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Objects/Libraries/ContinueWatchingSelection.swift; sourceTree = SOURCE_ROOT; };
 		A51200000000000000000006 /* MediaPlaybackContinuation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Objects/MediaPlayerManager/MediaPlaybackContinuation.swift; sourceTree = SOURCE_ROOT; };
 		A51200000000000000000008 /* PlaybackProgressSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Objects/MediaPlayerManager/PlaybackProgressSnapshot.swift; sourceTree = SOURCE_ROOT; };
@@ -771,9 +767,7 @@
 				A51200000000000000000019 /* LibraryRefreshWindow.swift in Sources */,
 				A51200000000000000000018 /* PlaybackProgressSnapshot.swift in Sources */,
 				A51200000000000000000012 /* SkipBackSubtitles.swift in Sources */,
-				A51200000000000000000013 /* MediaTrackIndexMap.swift in Sources */,
 				A51200000000000000000014 /* ChapterArtwork.swift in Sources */,
-				A51200000000000000000015 /* NativeSubtitleHLS.swift in Sources */,
 				A51200000000000000000017 /* ContinueWatchingSelection.swift in Sources */,
 				A51200000000000000000016 /* MediaPlaybackContinuation.swift in Sources */,
 			);

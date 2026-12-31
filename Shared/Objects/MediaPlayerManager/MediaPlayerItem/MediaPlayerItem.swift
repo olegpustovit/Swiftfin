@@ -27,13 +27,16 @@ final class MediaPlayerItem {
     weak var mediaSession: MediaSession? {
         didSet {
             if mediaSession == nil {
+                (oldValue?.player as? AVMediaPlayer)?.clearExternalSubtitleSelection(for: self)
                 mediaPreferences = nil
                 replaySubtitles = nil
                 temporarySubtitleTracks = nil
                 segmentObservation = nil
                 segments = nil
                 temporaryFiles.remove()
-            } else if oldValue == nil, let previewImageProvider {
+            } else if oldValue == nil,
+                      let previewImageProvider,
+                      (mediaSession?.player as? AVMediaPlayer)?.usesSystemInterface != true {
                 temporaryFiles.download(for: previewImageProvider)
             }
         }
@@ -206,6 +209,10 @@ final class MediaPlayerItem {
         mediaSession?.playbackItem === self && mediaSession?.canControlPlayback == true
     }
 
+    var isHLS: Bool {
+        url.pathExtension.lowercased() == "m3u8"
+    }
+
     /// Decides whether a track change can be performed by the player in place, or whether the server must produce a new stream.
     func isRebuildRequired(type: MediaStreamType, from oldIndex: Int?, to newIndex: Int?) -> Bool {
         guard oldIndex != newIndex else { return false }
@@ -218,7 +225,7 @@ final class MediaPlayerItem {
 
         // Removing a burned-in subtitle needs a new stream too.
         if type == .subtitle,
-           isTranscoding,
+           isTranscoding || isHLS,
            subtitleStreams.first(property: \.index, equalTo: oldIndex)?.deliveryMethod == .encode {
             return true
         }
@@ -227,7 +234,7 @@ final class MediaPlayerItem {
 
         switch type {
         case .audio:
-            if isTranscoding {
+            if isTranscoding || (isHLS && mediaSession?.player is AVMediaPlayer) {
                 return true
             }
 
@@ -288,6 +295,12 @@ final class MediaPlayerItem {
             player.setStream(.init(index: playerIndex, type: .audio))
 
         case .subtitle:
+            if player is AVMediaPlayer,
+               let stream = subtitleStreams.first(where: { $0.index == index && $0.isSidecarSubtitle }) {
+                player.setStream(stream)
+                return
+            }
+
             // Disable subtitles until the requested track is available.
             player.setStream(.init(index: playerIndex ?? -1, type: .subtitle))
             requestSubtitlePreparation(index)

@@ -21,6 +21,9 @@ final class AVMediaPlayer: NSObject, MediaPlayer, MediaPlayerMetadataProviding {
         didSet {}
     }
 
+    let externalSubtitles = ExternalSubtitlePresentation()
+    var usesSystemInterface = false
+
     let displayTitle = MediaPlayerType.avPlayer.displayTitle
     /// When a system playback interface (`AVPlayerViewController`) drives the player directly,
     /// play/pause changes made by that interface must be reported back to the media session.
@@ -73,6 +76,20 @@ final class AVMediaPlayer: NSObject, MediaPlayer, MediaPlayerMetadataProviding {
     private var preparationTask: AnyCancellable?
     @ObservationIgnored
     private var subtitleOutput: AVPlayerItemLegibleOutput?
+    @ObservationIgnored
+    private var hasFailedPreparation = false
+    @ObservationIgnored
+    private var initialSeekPending = false
+    @ObservationIgnored
+    private var selectedExternalSubtitle: Int?
+    @ObservationIgnored
+    private var sidecarTracks: [Int: WebVTT] = [:]
+    @ObservationIgnored
+    private var sidecarLoad: (index: Int, id: UUID, task: Task<Bool, Never>)?
+    @ObservationIgnored
+    private var visibleCues: [Int] = []
+    @ObservationIgnored
+    private var subtitleSession: URLSession?
 
     #if DEBUG
     var subtitleDiagnostics: [String: Any] {
@@ -99,6 +116,7 @@ final class AVMediaPlayer: NSObject, MediaPlayer, MediaPlayerMetadataProviding {
 
     isolated deinit {
         stop()
+        subtitleSession?.invalidateAndCancel()
     }
 
     func load(_ item: MediaPlayerItem) {
@@ -114,6 +132,7 @@ final class AVMediaPlayer: NSObject, MediaPlayer, MediaPlayerMetadataProviding {
         subtitleOutput = output
 
         playerItem.externalMetadata = item.baseItem.avMetadata
+        setInitialPosition(of: playerItem, item: item, generation: generation)
         player.replaceCurrentItem(with: playerItem)
         observePlayback(of: playerItem, item: item, generation: generation)
 
@@ -154,8 +173,11 @@ final class AVMediaPlayer: NSObject, MediaPlayer, MediaPlayerMetadataProviding {
         }
 
         subtitleOutput = nil
-        subtitleCues = []
+        selectExternalSubtitle(nil)
+        sidecarTracks.removeAll()
 
+        hasFailedPreparation = false
+        initialSeekPending = false
         isReady = false
         preparationTask = nil
         cancelSeek()
@@ -205,6 +227,7 @@ final class AVMediaPlayer: NSObject, MediaPlayer, MediaPlayerMetadataProviding {
 
                 let time = player.currentTime()
 
+                updateExternalSubtitleCues()
                 mediaSession?.playerDidCompleteSeek(
                     request,
                     position: finished && time.isNumeric ? .seconds(time.seconds) : nil,
@@ -220,7 +243,10 @@ final class AVMediaPlayer: NSObject, MediaPlayer, MediaPlayerMetadataProviding {
 
     func cancelSeek() {
         pendingSeek = nil
-        player.currentItem?.cancelPendingSeeks()
+        // User seeks must not interrupt the resume seek while the item prepares.
+        if !initialSeekPending {
+            player.currentItem?.cancelPendingSeeks()
+        }
     }
 
     func setStream(_ stream: MediaStream) {
@@ -229,8 +255,18 @@ final class AVMediaPlayer: NSObject, MediaPlayer, MediaPlayerMetadataProviding {
         switch stream.type {
         case .audio:
             group = cachedAudioGroup
+
         case .subtitle:
+            if stream.isSidecarSubtitle {
+                if let item = player.currentItem, let group = cachedSubtitleGroup {
+                    item.select(nil, in: group)
+                }
+                selectExternalSubtitle(stream)
+                return
+            }
+            selectExternalSubtitle(nil)
             group = cachedSubtitleGroup
+
         default:
             return
         }
@@ -257,6 +293,33 @@ final class AVMediaPlayer: NSObject, MediaPlayer, MediaPlayerMetadataProviding {
 extension AVMediaPlayer {
 
     private func observePlayback(of playerItem: AVPlayerItem, item: MediaPlayerItem, generation: Int) {
+        let subtitleObserver = player.addPeriodicTimeObserver(
+            forInterval: CMTime(value: 1, timescale: 30),
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.isCurrent(playerItem, generation: generation) else { return }
+
+                self.updateExternalSubtitleCues()
+            }
+        }
+
+        AnyCancellable { [player] in player.removeTimeObserver(subtitleObserver) }
+            .store(in: &playbackObservations)
+
+        // The native interface can seek directly, including while paused.
+        NotificationCenter.default
+            .publisher(for: .AVPlayerItemTimeJumped, object: playerItem)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self, self.isCurrent(playerItem, generation: generation) else { return }
+
+                    self.updateExternalSubtitleCues()
+                }
+            }
+            .store(in: &playbackObservations)
+
         let timeObserver = player.addPeriodicTimeObserver(
             forInterval: CMTime(seconds: 1, preferredTimescale: 1000),
             queue: .main
@@ -282,6 +345,7 @@ extension AVMediaPlayer {
                 Task { @MainActor [weak self] in
                     guard let self, self.isCurrent(playerItem, generation: generation) else { return }
 
+                    self.updateExternalSubtitleCues()
                     self.updatePlaybackState()
 
                     guard self.isReady, self.player.timeControlStatus == status else { return }
@@ -385,16 +449,13 @@ extension AVMediaPlayer {
 
                     switch playerItem.status {
                     case .failed:
-                        let message = playerItem.error?.localizedDescription ?? self.player.error?.localizedDescription ?? L10n.unknownError
-                        self.mediaSession?.playerDidFail(ErrorMessage("AVPlayer error: \(message)"), from: self)
+                        self.failPreparation(
+                            playerItem.error ?? self.player.error ?? ErrorMessage(L10n.unableToLoadThisItem),
+                            playerItem: playerItem
+                        )
 
                     case .readyToPlay:
-                        guard self.preparationTask == nil else { return }
-
-                        self.preparationTask = Task { [weak self] in
-                            await self?.prepare(playerItem, item: item, generation: generation)
-                        }
-                        .asAnyCancellable()
+                        self.prepareWhenReady(playerItem, item: item, generation: generation)
 
                     default:
                         break
@@ -404,58 +465,98 @@ extension AVMediaPlayer {
             .store(in: &playbackObservations)
     }
 
+    private func setInitialPosition(of playerItem: AVPlayerItem, item: MediaPlayerItem, generation: Int) {
+        guard !item.baseItem.isLiveStream, let start = item.baseItem.startSeconds, start > .zero else { return }
+
+        initialSeekPending = true
+        // Queue the seek on the unattached item so the first media request targets the resume position.
+        playerItem.seek(
+            to: CMTime(seconds: start.seconds, preferredTimescale: 600),
+            toleranceBefore: .zero,
+            toleranceAfter: .zero
+        ) { [weak self, weak playerItem, weak item] finished in
+            Task { @MainActor [weak self, weak playerItem, weak item] in
+                guard let playerItem, let item else { return }
+
+                self?.completeInitialSeek(finished, playerItem: playerItem, item: item, generation: generation)
+            }
+        }
+    }
+
+    private func completeInitialSeek(_ finished: Bool, playerItem: AVPlayerItem, item: MediaPlayerItem, generation: Int) {
+        guard isCurrent(playerItem, generation: generation), initialSeekPending else { return }
+
+        initialSeekPending = false
+        guard finished else {
+            failPreparation(playerItem.error ?? player.error ?? ErrorMessage(L10n.unableToSeek), playerItem: playerItem)
+            return
+        }
+
+        prepareWhenReady(playerItem, item: item, generation: generation)
+    }
+
+    private func failPreparation(_ error: Error, playerItem: AVPlayerItem) {
+        guard !hasFailedPreparation else { return }
+
+        hasFailedPreparation = true
+        preparationTask = nil
+        initialSeekPending = false
+        playerItem.cancelPendingSeeks()
+        mediaSession?.playerDidFail(error, from: self)
+    }
+
+    private func prepareWhenReady(_ playerItem: AVPlayerItem, item: MediaPlayerItem, generation: Int) {
+        guard preparationTask == nil, !hasFailedPreparation, !initialSeekPending, playerItem.status == .readyToPlay else { return }
+
+        preparationTask = Task { [weak self] in
+            await self?.prepare(playerItem, item: item, generation: generation)
+        }
+        .asAnyCancellable()
+    }
+
     private func prepare(_ playerItem: AVPlayerItem, item: MediaPlayerItem, generation: Int) async {
-        async let audio = try? playerItem.asset.loadMediaSelectionGroup(for: .audible)
-        async let subtitles = try? playerItem.asset.loadMediaSelectionGroup(for: .legible)
-        let (audioGroup, subtitleGroup) = await (audio, subtitles)
+        let audioGroup = try? await playerItem.asset.loadMediaSelectionGroup(for: .audible)
+        let isHLS = item.isHLS || item.mediaSource.transcodingURL != nil
+        let subtitleGroup = isHLS ? nil : try? await playerItem.asset.loadMediaSelectionGroup(for: .legible)
         guard !Task.isCancelled, isCurrent(playerItem, generation: generation) else { return }
 
         cachedAudioGroup = audioGroup
         cachedSubtitleGroup = subtitleGroup
 
         var indexMap = MediaTrackIndexMap()
-        let assetStreams = MediaTrackIndexMap.avPlayerStreams(
-            from: item.mediaSource.mediaStreams ?? [],
-            isTranscoding: item.mediaSource.transcodingURL != nil,
-            selectedAudioStreamIndex: item.selectedAudioStreamIndex
-        )
+        if isHLS {
+            // Jellyfin puts only the requested audio into this HLS stream. Changes renegotiate it.
+            if let index = item.selectedAudioStreamIndex, audioGroup?.options.count == 1 {
+                indexMap.setPlayerIndex(0, for: index)
+            }
+        } else {
+            if let group = audioGroup {
+                let audioStreams = item.audioStreams.filter { $0.isExternal != true }
 
-        for (streams, group) in [(item.audioStreams, audioGroup), (item.subtitleStreams, subtitleGroup)] {
-            guard let group else { continue }
+                for stream in audioStreams {
+                    guard let index = stream.index,
+                          let option = selectionOption(matching: index, in: group, from: audioStreams),
+                          let playerIndex = group.options.firstIndex(of: option) else { continue }
 
-            let availableStreams = assetStreams.filter { $0.type == streams.first?.type }
+                    indexMap.setPlayerIndex(playerIndex, for: index)
+                }
+            }
 
-            for stream in availableStreams {
-                guard let index = stream.index,
-                      let option = selectionOption(matching: index, in: group, from: availableStreams),
-                      let playerIndex = group.options.firstIndex(of: option)
-                else { continue }
-
-                indexMap.setPlayerIndex(playerIndex, for: index)
+            // Standalone sidecars always select by server identity. Only map natively embedded
+            // captions when the asset exposes the same number of advertised embedded tracks.
+            let embedded = item.subtitleStreams.filter { $0.deliveryMethod == .embed && $0.isExternal != true }
+            if let subtitleGroup, subtitleGroup.options.count == embedded.count {
+                for (playerIndex, stream) in embedded.enumerated() {
+                    if let index = stream.index {
+                        indexMap.setPlayerIndex(playerIndex, for: index)
+                    }
+                }
             }
         }
 
         item.setTrackIndexes(indexMap)
 
         await updatePreferredDisplayCriteria()
-
-        guard !Task.isCancelled, isCurrent(playerItem, generation: generation) else { return }
-
-        let startSeconds = item.baseItem.startSeconds ?? .zero
-
-        if !item.baseItem.isLiveStream, startSeconds != .zero || playerItem.currentTime() > .zero {
-            let finished = await player.seek(
-                to: CMTime(seconds: startSeconds.seconds, preferredTimescale: 600),
-                toleranceBefore: .zero,
-                toleranceAfter: .zero
-            )
-
-            guard !Task.isCancelled, isCurrent(playerItem, generation: generation) else { return }
-            guard finished else {
-                mediaSession?.playerDidFail(ErrorMessage(L10n.unableToSeek), from: self)
-                return
-            }
-        }
 
         guard !Task.isCancelled, isCurrent(playerItem, generation: generation) else { return }
 
@@ -466,6 +567,7 @@ extension AVMediaPlayer {
             mediaSession?.playerDidUpdatePosition(.seconds(time.seconds), from: self)
         }
 
+        updateExternalSubtitleCues()
         updatePlaybackState()
 
         if mediaSession?.playbackRequestStatus == .playing {
@@ -533,7 +635,10 @@ extension AVMediaPlayer {
 extension AVMediaPlayer: MediaPlayerPictureInPictureProviding {
 
     private func setupPiP() {
-        guard player.currentItem != nil, pipController == nil, AVPictureInPictureController.isPictureInPictureSupported() else { return }
+        guard !usesSystemInterface,
+              player.currentItem != nil,
+              pipController == nil,
+              AVPictureInPictureController.isPictureInPictureSupported() else { return }
 
         let controller = AVPictureInPictureController(playerLayer: playerLayer)
         pipController = controller
@@ -607,7 +712,7 @@ extension AVMediaPlayer: AVPictureInPictureControllerDelegate {
 
             self.isPiPActive = false
             self.isPiPTransitioning = false
-            self.mediaSession?.logger.error("Unable to start Picture in Picture: \(error.localizedDescription)")
+            self.mediaSession?.logger.error("Unable to start Picture in Picture (\((error as NSError).code))")
         }
     }
 
@@ -662,6 +767,183 @@ extension AVMediaPlayer {
     }
 }
 
+// MARK: - External subtitles
+
+extension AVMediaPlayer: MediaPlayerExternalSubtitleProviding {
+
+    func clearExternalSubtitleSelection(for item: MediaPlayerItem) {
+        guard loadedItem === item else { return }
+
+        selectExternalSubtitle(nil)
+    }
+
+    private func selectExternalSubtitle(_ stream: MediaStream?) {
+        let index = stream?.index
+        if let index,
+           selectedExternalSubtitle == index,
+           // Applying the same selection during preparation must not restart extraction.
+           sidecarLoad?.index == index || sidecarTracks[index] != nil {
+            return
+        }
+
+        if sidecarLoad?.index != index {
+            cancelSidecarLoad()
+        }
+        selectedExternalSubtitle = index
+        visibleCues = []
+        subtitleCues = []
+
+        guard let stream, let index else {
+            externalSubtitles.setState(.idle)
+            return
+        }
+
+        if sidecarTracks[index] != nil {
+            externalSubtitles.setState(.ready(index))
+            updateExternalSubtitleCues()
+        } else {
+            externalSubtitles.setState(.loading(index))
+            if startSidecarLoad(stream, index: index) == nil {
+                externalSubtitles.setState(.failed(index))
+            }
+        }
+    }
+
+    /// Preload an unselected track for skip-back replay without making it visible.
+    func prepareSubtitle(_ stream: MediaStream) async -> Bool {
+        guard !Task.isCancelled, stream.isSidecarSubtitle, let index = stream.index else { return false }
+
+        if sidecarTracks[index] != nil {
+            return true
+        }
+        if let selectedExternalSubtitle, selectedExternalSubtitle != index {
+            return false
+        }
+        guard let load = startSidecarLoad(stream, index: index) else { return false }
+
+        return await withTaskCancellationHandler {
+            await load.task.value
+        } onCancel: { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self, sidecarLoad?.id == load.id, selectedExternalSubtitle != index else { return }
+
+                cancelSidecarLoad()
+            }
+        }
+    }
+
+    func canObserveExternalSubtitle(at index: Int) -> Bool {
+        sidecarTracks[index] != nil
+    }
+
+    private func startSidecarLoad(_ stream: MediaStream, index: Int) -> (index: Int, id: UUID, task: Task<Bool, Never>)? {
+        if let sidecarLoad, sidecarLoad.index == index {
+            return sidecarLoad
+        }
+        guard let item = loadedItem,
+              let client = item.mediaSession?.userSession.client,
+              let url = stream.url(with: client) else { return nil }
+
+        cancelSidecarLoad()
+        var request = URLRequest(url: url)
+        // Same Authorization scheme as the client's other dedicated playback downloads.
+        if let token = client.accessToken {
+            request.setValue("MediaBrowser Token=\"\(token)\"", forHTTPHeaderField: "Authorization")
+        }
+        let id = UUID()
+        let subtitleSession = self.subtitleSession ?? makeSubtitleSession()
+        self.subtitleSession = subtitleSession
+        let task = Task { [weak self, weak item, request] in
+            let track = await Self.downloadSidecar(request, session: subtitleSession)
+            guard let self, sidecarLoad?.id == id else { return false }
+
+            sidecarLoad = nil
+            guard !Task.isCancelled, let item, loadedItem === item, item.mediaSession != nil else { return false }
+
+            if let track {
+                sidecarTracks[index] = track
+            }
+
+            if selectedExternalSubtitle == index {
+                externalSubtitles.setState(track == nil ? .failed(index) : .ready(index))
+                updateExternalSubtitleCues()
+            }
+
+            return track != nil
+        }
+
+        sidecarLoad = (index, id, task)
+        return sidecarLoad
+    }
+
+    private func makeSubtitleSession() -> URLSession {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.timeoutIntervalForRequest = 20 * 60
+        configuration.timeoutIntervalForResource = 20 * 60
+        return URLSession(configuration: configuration)
+    }
+
+    @concurrent
+    private static func downloadSidecar(_ request: URLRequest, session: URLSession) async -> WebVTT? {
+        // Do not surface URLSession errors: they may include the authenticated URL.
+        guard let (data, response) = try? await session.data(for: request),
+              let status = (response as? HTTPURLResponse)?.statusCode,
+              (200 ..< 300).contains(status),
+              !Task.isCancelled else { return nil }
+
+        return try? WebVTT(data: data)
+    }
+
+    private func cancelSidecarLoad() {
+        sidecarLoad?.task.cancel()
+        sidecarLoad = nil
+    }
+
+    func updateExternalSubtitleCues() {
+        guard let index = selectedExternalSubtitle, let track = sidecarTracks[index] else { return }
+
+        let active: [Int] = if let item = loadedItem, item.mediaSession != nil, isReady {
+            track.activeCueIndices(at: player.currentTime().seconds - item.subtitleOffset.seconds)
+        } else {
+            []
+        }
+        guard visibleCues != active else { return }
+
+        visibleCues = active
+        var text = AttributedString()
+        var cues: Set<SubtitleCue> = []
+        for cueIndex in active {
+            let cue = track.cues[cueIndex]
+            cues.insert(SubtitleCue(text: cue.text, track: index))
+            if !text.characters.isEmpty {
+                text.append(AttributedString("\n"))
+            }
+            for run in cue.runs {
+                var piece = AttributedString(run.text)
+                var intent: InlinePresentationIntent = []
+                if run.styles.contains(.italic) {
+                    intent.insert(.emphasized)
+                }
+                if run.styles.contains(.bold) {
+                    intent.insert(.stronglyEmphasized)
+                }
+                if !intent.isEmpty {
+                    piece.inlinePresentationIntent = intent
+                }
+                if run.styles.contains(.underline) {
+                    piece.underlineStyle = .single
+                }
+                text.append(piece)
+            }
+        }
+
+        externalSubtitles.show(text.characters.isEmpty ? nil : text)
+        subtitleCues = cues
+        loadedItem?.replaySubtitles?.refresh()
+    }
+}
+
 extension AVMediaPlayer: MediaPlayerSubtitleCueProviding, @preconcurrency AVPlayerItemLegibleOutputPushDelegate {
 
     func canObserveSubtitleCues(at playerIndex: Int) -> Bool {
@@ -674,14 +956,14 @@ extension AVMediaPlayer: MediaPlayerSubtitleCueProviding, @preconcurrency AVPlay
         nativeSampleBuffers _: [Any],
         forItemTime _: CMTime
     ) {
-        guard output === subtitleOutput else { return }
+        guard output === subtitleOutput, selectedExternalSubtitle == nil else { return }
 
         subtitleCues = Set(strings.map(\.string).filter(\.isNotEmpty).map { SubtitleCue(text: $0) })
         loadedItem?.replaySubtitles?.refresh()
     }
 
     func outputSequenceWasFlushed(_ output: AVPlayerItemOutput) {
-        guard output === subtitleOutput else { return }
+        guard output === subtitleOutput, selectedExternalSubtitle == nil else { return }
 
         subtitleCues = []
         loadedItem?.replaySubtitles?.refresh()

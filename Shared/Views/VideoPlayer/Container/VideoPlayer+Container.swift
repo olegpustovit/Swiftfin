@@ -130,6 +130,17 @@ extension VideoPlayer {
             @Environment(ViewState.self)
             private var viewState
 
+            @Environment(MediaSession.self)
+            private var mediaSession
+
+            #if os(iOS)
+            @AccessibilityFocusState
+            private var isAccessibilityFocused: Bool
+
+            @State
+            private var focusedSeconds: Duration?
+            #endif
+
             let player: (VideoLayout) -> AnyView
             let videoSize: () -> CGSize
 
@@ -156,6 +167,12 @@ extension VideoPlayer {
                     }
                     .isVisible(shouldPresentDimOverlay)
                     .accessibilityHidden(true)
+                }
+                .overlay {
+                    if let player = mediaSession.player as? AVMediaPlayer, !player.usesSystemInterface {
+                        ExternalSubtitleOverlay(presentation: player.externalSubtitles)
+                            .padding(viewState.systemInsets)
+                    }
                 }
                 .allowsHitTesting(false)
             }

@@ -83,6 +83,11 @@ final class MediaPlayerItemReplaySubtitles {
     private func receive(_ event: MediaSession.PlaybackEvent) {
         switch event {
         case .positionChanged:
+            if let preparationOrigin, let mediaSession = item?.mediaSession, mediaSession.observedSeconds >= preparationOrigin {
+                preparation?.cancel()
+                preparation = nil
+                self.preparationOrigin = nil
+            }
             refresh()
 
         case let .seekRequested(request, origin):
@@ -122,20 +127,19 @@ final class MediaPlayerItemReplaySubtitles {
         }
 
         func isAvailable(_ index: Int) -> Bool {
-            guard index >= 0,
-                  let playerIndex = item.indexMap.playerIndex(for: index),
-                  !item.isRebuildRequired(type: .subtitle, from: -1, to: index)
-            else {
-                return false
+            guard index >= 0, !item.isRebuildRequired(type: .subtitle, from: -1, to: index) else { return false }
+
+            if let playerIndex = item.indexMap.playerIndex(for: index) {
+                return provider.canObserveSubtitleCues(at: playerIndex)
             }
 
-            return provider.canObserveSubtitleCues(at: playerIndex)
+            return (provider as? AVMediaPlayer)?.canObserveExternalSubtitle(at: index) == true
         }
 
         let preferred = SubtitleTrackSelection(
             primary: item.configuration.disabledSubtitleTracks != nil || item.isShowingSubtitlesOnSkipBack
                 ? item.subtitleTrackIndex(secondary: false) : -1,
-            secondary: item.subtitleTrackIndex(secondary: true)
+            secondary: item.supportsSecondarySubtitles ? item.subtitleTrackIndex(secondary: true) : -1
         )
 
         window = nil

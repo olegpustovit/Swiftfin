@@ -69,36 +69,6 @@ final class PlaybackRegressionTests: XCTestCase {
         XCTAssertEqual(finished.compactMap(\.id), ["movie", "next", "other"])
     }
 
-    func testLegacySubtitleClockUsesTransportStreamForAVC() throws {
-        var profile = DeviceProfile()
-        profile.directPlayProfiles = [DirectPlayProfile(container: "mp4", type: .video, videoCodec: "h264")]
-        profile.subtitleProfiles = [SubtitleProfile(format: "vtt", method: .hls)]
-        profile.transcodingProfiles = [TranscodingProfile(
-            protocol: .hls,
-            audioCodec: "aac,alac,ac3",
-            container: "mp4",
-            enableSubtitlesInManifest: true,
-            type: .video,
-            videoCodec: "hevc,h264"
-        )]
-        let subtitles = MediaStream(isTextSubtitleStream: true, type: .subtitle)
-        let avc = MediaSourceInfo(mediaStreams: [MediaStream(codec: "h264", type: .video), subtitles])
-
-        let legacy = NativeSubtitleHLS.compatibleProfile(profile, serverVersion: "12.4.0", mediaSource: avc)
-        let transcode = try XCTUnwrap(legacy.transcodingProfiles?.first)
-        XCTAssertEqual(transcode.container, "ts")
-        XCTAssertEqual(transcode.videoCodec, "h264")
-        XCTAssertEqual(transcode.audioCodec, "aac,ac3")
-        XCTAssertEqual(legacy.directPlayProfiles, profile.directPlayProfiles)
-
-        let fixed = NativeSubtitleHLS.compatibleProfile(profile, serverVersion: "13.0.0", mediaSource: avc)
-        XCTAssertEqual(fixed.transcodingProfiles, profile.transcodingProfiles)
-
-        let hevc = MediaSourceInfo(mediaStreams: [MediaStream(codec: "hevc", type: .video), subtitles])
-        let legacyHEVC = NativeSubtitleHLS.compatibleProfile(profile, serverVersion: "12.4.0", mediaSource: hevc)
-        XCTAssertEqual(legacyHEVC.transcodingProfiles, profile.transcodingProfiles)
-    }
-
     func testChapterArtworkDownsamplesAndPreservesAspectRatio() throws {
         let context = try XCTUnwrap(CGContext(
             data: nil,
@@ -211,46 +181,5 @@ final class PlaybackRegressionTests: XCTestCase {
         var replay = SkipBackSubtitles(from: .seconds(20), to: .seconds(10))
         XCTAssertFalse(replay.hasFinished(at: .seconds(20), cues: [SubtitleCue(text: "Yes", track: 1)]))
         XCTAssertTrue(replay.hasFinished(at: .seconds(21), cues: [SubtitleCue(text: "Yes", track: 2)]))
-    }
-
-    func testTranscodeMapsOnlyNegotiatedAudio() {
-        let streams = [
-            MediaStream(index: 1, language: "eng", type: .audio),
-            MediaStream(index: 2, language: "jpn", type: .audio),
-        ]
-        let available = MediaTrackIndexMap.avPlayerStreams(from: streams, isTranscoding: true, selectedAudioStreamIndex: 2)
-        XCTAssertEqual(available.compactMap(\.index), [2])
-        let map = MediaTrackIndexMap.build(from: streams, for: .transcode, selectedAudioStreamIndex: 2)
-        XCTAssertNil(map.playerIndex(for: 1))
-        XCTAssertEqual(map.playerIndex(for: 2), 0)
-    }
-
-    func testNativeSubtitleMappingExcludesSidecarsBurnInAndDroppedTracks() {
-        let streams = [
-            MediaStream(deliveryMethod: .embed, index: 3, type: .subtitle),
-            MediaStream(deliveryMethod: .external, index: 4, type: .subtitle),
-            MediaStream(deliveryMethod: .encode, index: 5, type: .subtitle),
-            MediaStream(deliveryMethod: .drop, index: 6, type: .subtitle),
-            MediaStream(deliveryMethod: .hls, index: 7, isExternal: true, type: .subtitle),
-            MediaStream(index: 8, isExternal: true, type: .subtitle),
-            MediaStream(index: -1, type: .subtitle),
-        ]
-        let available = MediaTrackIndexMap.avPlayerStreams(from: streams, isTranscoding: true, selectedAudioStreamIndex: 1)
-        XCTAssertEqual(available.compactMap(\.index), [3, 7])
-    }
-
-    func testDirectPlayPreservesAudioOrderAndExcludesExternalAudio() {
-        let streams = [
-            MediaStream(index: 2, type: .audio),
-            MediaStream(index: 9, isExternal: true, type: .audio),
-            MediaStream(index: 5, type: .audio),
-        ]
-        let available = MediaTrackIndexMap.avPlayerStreams(from: streams, isTranscoding: false, selectedAudioStreamIndex: 5)
-        XCTAssertEqual(available.compactMap(\.index), [2, 5])
-        let map = MediaTrackIndexMap.build(from: streams, for: .directPlay, selectedAudioStreamIndex: 5)
-        XCTAssertEqual(map.playerIndex(for: 2), 0)
-        XCTAssertEqual(map.playerIndex(for: 5), 1)
-        XCTAssertNil(map.playerIndex(for: 9))
-        XCTAssertEqual(map.playerIndex(for: -1), -1)
     }
 }

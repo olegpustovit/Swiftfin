@@ -21,6 +21,12 @@ extension MediaStream {
         type == .subtitle && deliveryMethod == .external && deliveryURL != nil && isTextSubtitleStream == true
     }
 
+    var isForcedSubtitle: Bool {
+        type == .subtitle && (isForced == true || [title, displayTitle].compactMap(\.self).contains {
+            $0.range(of: #"\b(forced|форсированн\p{L}*)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+        })
+    }
+
     func url(with client: JellyfinClient) -> URL? {
         guard let deliveryURL else { return nil }
 

@@ -35,19 +35,34 @@ run-app: ## Build and launch in the simulator without starting the test server
 .PHONY: test
 test: server ## Run native playback UI tests and playback regressions against the test server
 	@Scripts/testserver.sh prepare-tests
+	@$(MAKE) --no-print-directory ui-test TESTS="NativePlaybackTests PlaybackReliabilityTests PlaybackRegressionTests StateRegressionTests AppUXTests ItemMergeRegressionTests"
+
+# Subtitle and track switching under a slow server. See Documentation/appletv-fork.md.
+RELIABILITY_TESTS := SubtitleSwitchDuringSlowExtractionKeepsPlaying AudioSwitchDuringSlowExtractionResumes \
+	HEVCSubtitlesMatchThePicture RapidTrackChangesEndOnTheLastChoice EachSubtitleTrackShowsItsOwnText SubtitlesOffHidesTheText
+
+.PHONY: test-playback
+test-playback: server ## Run only the playback reliability UI tests (slow subtitles, timing, track switching)
+	@$(MAKE) --no-print-directory ui-test TESTS="$(addprefix PlaybackReliabilityTests/test,$(RELIABILITY_TESTS))"
+
+PROXY_PORT ?= 8097
+
+# The tests reach the server through the subtitle proxy. The app is removed first so it signs in through it.
+.PHONY: ui-test
+ui-test:
 	@Scripts/simulator.sh create
-	set -o pipefail; xcodebuild test \
+	@mkdir -p .build
+	@udid="$$(Scripts/simulator.sh udid)"; xcrun simctl bootstatus "$$udid" -b >/dev/null; \
+		xcrun simctl uninstall "$$udid" "$$(sed -n 's/^PRODUCT_BUNDLE_IDENTIFIER *= *//p' XcodeConfig/DevelopmentTeam.xcconfig XcodeConfig/Shared.xcconfig 2>/dev/null | head -1)"
+	@python3 Tools/subtitle_proxy.py --port $(PROXY_PORT) & proxy=$$!; trap 'kill $$proxy 2>/dev/null' EXIT; \
+		set -o pipefail; TEST_RUNNER_JF_SERVER="http://localhost:$(PROXY_PORT)" xcodebuild test \
 		-project Swiftfin.xcodeproj \
 		-scheme "Swiftfin tvOS" \
 		-destination "platform=tvOS Simulator,name=$(SIM_NAME)" \
 		-derivedDataPath "$(DERIVED_DATA)" \
 		-skipMacroValidation -skipPackagePluginValidation \
 		-parallel-testing-enabled NO -collect-test-diagnostics never \
-		-only-testing:"Swiftfin tvOS Screenshots/NativePlaybackTests" \
-		-only-testing:"Swiftfin tvOS Screenshots/PlaybackRegressionTests" \
-		-only-testing:"Swiftfin tvOS Screenshots/StateRegressionTests" \
-		-only-testing:"Swiftfin tvOS Screenshots/AppUXTests" \
-		-only-testing:"Swiftfin tvOS Screenshots/ItemMergeRegressionTests" \
+		$(foreach test,$(TESTS),-only-testing:"Swiftfin tvOS Screenshots/$(test)") \
 		2>&1 | tee .build/test.log | grep -E "error:|Test Case .*(passed|failed)|\*\* TEST"
 
 .PHONY: device

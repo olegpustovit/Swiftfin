@@ -108,9 +108,8 @@ final class MediaSegmentObserver: MediaSessionObserver, VideoPlayerOverlayAction
         guard mediaSession.canSeek,
               let segment = segments.first(where: {
                   $0.skipTarget(at: mediaSession.seconds, duration: duration) != nil
-              }) else { return [] }
-
-        guard let title = segment.skipTitle else { return [] }
+              }),
+              let title = segment.skipTitle else { return [] }
 
         return [VideoPlayerOverlayAction(id: segment.id, title: title, systemImage: "forward.end.fill") { [
             weak self,

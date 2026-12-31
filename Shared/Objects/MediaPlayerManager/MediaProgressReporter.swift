@@ -175,7 +175,8 @@ final class MediaProgressReporter {
             do {
                 _ = try await client.send(request)
             } catch {
-                logger.warning("Unable to report playback: \(error.localizedDescription)")
+                let diagnostic = error as NSError
+                logger.warning("Unable to report playback (domain: \(diagnostic.domain), code: \(diagnostic.code))")
             }
         }
     }
