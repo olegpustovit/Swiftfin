@@ -10,7 +10,7 @@ import Combine
 import Defaults
 
 @MainActor
-final class DefaultsObservable<Value: Storable>: ObservableObject, _StoredValueObservable {
+final class DefaultsObservable<Value: Storable>: _StoredValueObservable {
 
     private var onObjectChanged: (() -> Void)?
     private var task: Task<Void, Never>?
@@ -24,9 +24,13 @@ final class DefaultsObservable<Value: Storable>: ObservableObject, _StoredValueO
 
     var value: Value {
         get {
-            Defaults[key._defaultKey]
+            guard key.name.isNotEmpty, key.ownerID.isNotEmpty else { return key.defaultValue() }
+
+            return Defaults[key._defaultKey]
         }
         set {
+            guard key.name.isNotEmpty, key.ownerID.isNotEmpty else { return }
+
             Defaults[key._defaultKey] = newValue
         }
     }
@@ -37,6 +41,7 @@ final class DefaultsObservable<Value: Storable>: ObservableObject, _StoredValueO
 
     func observe() {
         task?.cancel()
+        guard key.name.isNotEmpty, key.ownerID.isNotEmpty else { return }
 
         task = .detached(priority: .userInitiated) { @MainActor [weak self, key] in
             for await _ in Defaults.updates(key._defaultKey) {

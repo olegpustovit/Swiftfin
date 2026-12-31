@@ -102,6 +102,22 @@ extension MediaPlayerItem {
             preservingPreferences: preservingTrackPreferences
         )
 
+        if !preservingTrackPreferences,
+           audio != nil || subtitle != nil,
+           let session = mediaSession?.userSession,
+           baseItem.type == .episode,
+           let seriesID = baseItem.seriesID {
+            let key = StoredValues.Keys.User.episodeTracks(userID: session.user.id, serverID: session.server.id, seriesID: seriesID)
+            let updated = MediaPlaybackContinuation.recording(
+                StoredValues[key].choice,
+                item: baseItem,
+                source: mediaSource,
+                audio: audio,
+                subtitle: subtitle
+            )
+            StoredValues[key] = EpisodeTrackPreference(choice: updated)
+        }
+
         if needsRebuild {
             mediaSession?.reload(self)
         } else {

@@ -52,16 +52,10 @@ extension ConnectToServerView {
                     }
                     .listRowInsets(.zero)
                     .listRowBackground(Color.clear)
-                    #if os(iOS)
-                    .listRowSeparator(.hidden)
-                    #endif
                     .fontWeight(.semibold)
                     .backport
                     .buttonStyle(.glassProminent.shadow(false))
                     .tint(.jellyfinPurple)
-                    #if os(iOS)
-                    .controlSize(.large)
-                    #endif
                 }
                 .toolbarTitleDisplayMode(.inline)
                 .navigationTitle(L10n.connection)

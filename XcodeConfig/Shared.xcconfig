@@ -10,5 +10,9 @@
 DEVELOPMENT_TEAM = 7ZH3FYV964
 PRODUCT_BUNDLE_IDENTIFIER = com.microapps.swiftfinx
 APP_DISPLAY_NAME = Swiftfin X
+SWIFTFIN_APP_GROUP = group.com.microapps.swiftfinx
+SWIFTFIN_SHARED_KEYCHAIN = com.microapps.swiftfinx.shared
+// Explicit so unsigned archives retain the group when signing is deferred to export.
+SWIFTFIN_SHARED_KEYCHAIN_ACCESS_GROUP = $(DEVELOPMENT_TEAM).$(SWIFTFIN_SHARED_KEYCHAIN)
 
 #include? "DevelopmentTeam.xcconfig"

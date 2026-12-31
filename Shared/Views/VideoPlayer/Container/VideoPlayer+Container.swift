@@ -86,10 +86,8 @@ extension VideoPlayer {
 
             playerViewController.content.environment = environment
             playbackControlsViewController.content.environment = environment
-            #if os(tvOS)
             supplementContainerViewController.content.environment = environment
             overlayActionsViewController.content.environment = environment
-            #endif
         }
 
         private var tabletopRegion: CGRect? {
@@ -132,17 +130,6 @@ extension VideoPlayer {
             @Environment(ViewState.self)
             private var viewState
 
-            #if os(iOS)
-            @Environment(MediaSession.self)
-            private var mediaSession
-
-            @AccessibilityFocusState
-            private var isAccessibilityFocused: Bool
-
-            @State
-            private var announcedSeconds: Duration = .zero
-            #endif
-
             let player: (VideoLayout) -> AnyView
             let videoSize: () -> CGSize
 
@@ -150,36 +137,12 @@ extension VideoPlayer {
                 !viewState.isTabletop && viewState.visibleElements.contains(.dimming)
             }
 
-            #if os(iOS)
-            private var isPresentingOverlay: Bool {
-                viewState.presentation != .hidden
-            }
-
-            private var accessibilityValue: String {
-                guard let runtime = mediaSession.item.runtime, runtime > .zero else {
-                    return announcedSeconds.formatted(.spokenRuntime)
-                }
-
-                return L10n.playbackPositionOfTotal(
-                    announcedSeconds.formatted(.spokenRuntime),
-                    runtime.formatted(.spokenRuntime)
-                )
-            }
-            #endif
-
             @ContentBuilder
             var body: some View {
                 VideoViewport(videoSize: videoSize) { videoLayout in
                     player(videoLayout)
                 }
-                #if os(iOS)
                 .overlay {
-                        Color.black
-                            .opacity(shouldPresentDimOverlay ? 0.5 : 0.0)
-                            .accessibilityHidden(true)
-                    }
-                #endif
-                    .overlay {
                     Group {
                         if viewState.isPresentingFullScreenSupplement {
                             Color.black.opacity(0.8)
@@ -195,48 +158,6 @@ extension VideoPlayer {
                     .accessibilityHidden(true)
                 }
                 .allowsHitTesting(false)
-                #if os(iOS)
-                .overlay {
-                    VideoZoomBorder(isVisible: viewState.zoom.isFillBorderPresented)
-                        .accessibilityHidden(true)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel(L10n.video, isEnabled: !mediaSession.isRemotePlayback)
-                .accessibilityLabel(L10n.unlockPlaybackControls, isEnabled: viewState.isGestureLocked)
-                .accessibilityValue(accessibilityValue)
-                .accessibilityHint(viewState.isGestureLocked ? .empty : L10n.playbackControlsAccessibilityHint)
-                .accessibilityAddTraits(.isButton)
-                .accessibilityIdentifier("videoSurfaceControlsToggle")
-                .accessibilityAction {
-                    if viewState.isGestureLocked {
-                        viewState.isGestureLocked = false
-                        viewState.showControls()
-                    } else {
-                        viewState.toggleControls()
-                    }
-                }
-                .accessibilityFocused($isAccessibilityFocused)
-                .accessibilitySortPriority(-1)
-                .onChange(of: isAccessibilityFocused) {
-                    viewState.isAccessibilityFocusOnVideo = isAccessibilityFocused
-                    announcedSeconds = mediaSession.seconds
-                }
-                .onDisappear {
-                    viewState.isAccessibilityFocusOnVideo = false
-                }
-                .onChange(of: isPresentingOverlay) {
-                    UIAccessibility.post(notification: .layoutChanged, argument: nil)
-
-                    guard !isPresentingOverlay, UIAccessibility.isVoiceOverRunning else { return }
-
-                    isAccessibilityFocused = true
-                }
-                .onChange(of: mediaSession.seconds, initial: true) {
-                    guard !isAccessibilityFocused else { return }
-
-                    announcedSeconds = mediaSession.seconds
-                }
-                #endif
             }
         }
 
@@ -269,96 +190,10 @@ extension VideoPlayer {
 
             @ContentBuilder
             var body: some View {
-                Group {
-                    #if os(iOS)
-                    SafeRegion(systemInsets: .none) {
-                        SafeRegionItem {
-                            GestureView()
-                                .environment(\.panGestureDirection, panGestureDirection)
-                        }
-                        .ignoresSafeRegion(.all)
-
-                        SafeRegionItem { playbackControls }
-                            .ignoresSafeRegion(.all)
-                    }
-                    #else
-                    playbackControls
-                        .modifier(OverlayToastModifier(proxy: viewState.toastProxy))
-                    #endif
-                }
-                #if os(iOS)
-                .environment(
-                        \.longPressAction,
-                        .init(
-                            action: {
-                                viewState.containerView?.handleLongPressGesture(
-                                    location: $0,
-                                    unitPoint: $1,
-                                    state: $2
-                                )
-                            }
-                        )
-                    )
-                    .environment(
-                        \.panAction,
-                        .init(
-                            action: {
-                                viewState.containerView?.handlePanGesture(
-                                    translation: $0,
-                                    velocity: $1,
-                                    location: $2,
-                                    unitPoint: $3,
-                                    state: $4
-                                )
-                            }
-                        )
-                    )
-                    .environment(
-                        \.pinchAction,
-                        .init(
-                            action: {
-                                viewState.containerView?.handlePinchGesture(
-                                    scale: $0,
-                                    location: $1,
-                                    state: $2
-                                )
-                            }
-                        )
-                    )
-                    .environment(
-                        \.tapGestureAction,
-                        .init(
-                            action: {
-                                viewState.containerView?.handleTapGesture(
-                                    location: $0,
-                                    unitPoint: $1,
-                                    count: $2
-                                )
-                            }
-                        )
-                    )
-                #endif
+                playbackControls
+                    .modifier(OverlayToastModifier(proxy: viewState.toastProxy))
             }
         }
-
-        #if os(iOS)
-        private let zoomHaptic = UIImpactFeedbackGenerator(style: .light)
-        private var zoomStopFeedback = VideoZoom.StopFeedback()
-
-        func prepareZoomHaptics() {
-            zoomStopFeedback = VideoZoom.StopFeedback(stop: viewState.zoom.stop)
-            zoomHaptic.prepare()
-        }
-
-        func updateZoomHaptics() {
-            guard let transform = viewState.zoom.transform,
-                  zoomStopFeedback.update(scale: transform.scale, stop: viewState.zoom.stop)
-            else { return }
-
-            zoomHaptic.impactOccurred()
-            zoomHaptic.prepare()
-        }
-        #endif
 
         private lazy var initialHitBlockView: UIView = {
             let view = UIView(frame: .zero)
@@ -373,7 +208,7 @@ extension VideoPlayer {
                     content: PlayerContainerView(player: player, videoSize: videoSize)
                         .modifier(LayoutEnvironment())
                         .environment(viewState)
-                        .environmentObject(viewState.focusCoordinator)
+                        .environment(viewState.focusCoordinator)
                         .environment(mediaSession)
                         .eraseToAnyView(),
                     environment: hostingEnvironment
@@ -393,7 +228,7 @@ extension VideoPlayer {
                     content: PlaybackControlsContainerView(playbackControls: playbackControls)
                         .modifier(LayoutEnvironment())
                         .environment(viewState)
-                        .environmentObject(viewState.focusCoordinator)
+                        .environment(viewState.focusCoordinator)
                         .environment(mediaSession)
                         .eraseToAnyView(),
                     environment: hostingEnvironment
@@ -407,12 +242,11 @@ extension VideoPlayer {
             return controller
         }()
 
-        #if os(tvOS)
         private lazy var supplementContainerViewController: HostingController<HostingEnvironmentView<AnyView>> = {
             let content = SupplementContainerView()
                 .modifier(LayoutEnvironment())
                 .environment(viewState)
-                .environmentObject(viewState.focusCoordinator)
+                .environment(viewState.focusCoordinator)
                 .environment(mediaSession)
                 .eraseToAnyView()
 
@@ -430,7 +264,7 @@ extension VideoPlayer {
                     content: OverlayActions()
                         .modifier(LayoutEnvironment())
                         .environment(viewState)
-                        .environmentObject(viewState.focusCoordinator)
+                        .environment(viewState.focusCoordinator)
                         .eraseToAnyView(),
                     environment: hostingEnvironment
                 )
@@ -442,8 +276,6 @@ extension VideoPlayer {
 
             return controller
         }()
-
-        #endif
 
         private var playerView: UIView {
             playerViewController.view
@@ -461,7 +293,6 @@ extension VideoPlayer {
             playbackControlsViewController.view
         }
 
-        #if os(tvOS)
         private var supplementContainerView: UIView {
             supplementContainerViewController.view
         }
@@ -469,8 +300,6 @@ extension VideoPlayer {
         private var overlayActionsView: UIView {
             overlayActionsViewController.view
         }
-
-        #endif
 
         // MARK: - Constants
 
@@ -512,55 +341,23 @@ extension VideoPlayer {
         private var playerCompactBottomAnchor: NSLayoutConstraint?
         private var playerRegularBottomAnchor: NSLayoutConstraint?
         private var playbackControlsTopAnchor: NSLayoutConstraint?
-        #if os(tvOS)
         private var supplementHeightAnchor: NSLayoutConstraint?
         private var supplementBottomAnchor: NSLayoutConstraint?
-        #endif
 
         private var supplementHeight: CGFloat = 0 {
             didSet {
-                #if os(tvOS)
                 supplementHeightAnchor?.constant = supplementHeight
-                #else
-                updateSupplementLayoutBounds()
-                #endif
             }
         }
 
         private var supplementOffset: CGFloat = 0 {
             didSet {
-                #if os(tvOS)
                 supplementBottomAnchor?.constant = supplementOffset
-                #else
-                updateSupplementLayoutBounds()
-                #endif
             }
         }
 
-        #if os(iOS)
-        private func updateSupplementLayoutBounds() {
-            viewState.supplementHeight = supplementHeight
-            viewState.supplementVisibleHeight = max(0, -supplementOffset)
-
-            // Keep playback buttons aligned while the panel moves.
-            let centerOffset = compactPlayerOverlap.map { max(50, $0) } ?? dismissedSupplementContainerOffset
-            let bottomInset = -supplementOffset - centerOffset
-
-            viewState.playbackButtonsInsets = EdgeInsets(
-                top: max(0, -bottomInset),
-                leading: 0,
-                bottom: max(0, bottomInset),
-                trailing: 0
-            )
-        }
-        #endif
-
         private var compactPlayerAnchorOffset: CGFloat {
-            #if os(tvOS)
             compactPlayerBottomOffset
-            #else
-            supplementOffset + compactPlayerBottomOffset
-            #endif
         }
 
         private var compactPlayerBottomOffset: CGFloat {
@@ -590,11 +387,9 @@ extension VideoPlayer {
         private var didInitiallyAppear: Bool = false
         private var lastSupplementLayout: (layout: ViewLayout, safeAreaInsets: UIEdgeInsets, tabletop: CGRect?)?
 
-        #if os(tvOS)
         let onPressEvent = OnPressEvent()
         private var lastTouchPokeTime: CFTimeInterval = 0
         private var pendingPlaybackFocusRequest: UUID?
-        #endif
 
         init(
             viewState: ViewState,
@@ -740,10 +535,6 @@ extension VideoPlayer {
             verticalPanGestureStartConstant = nil
             viewState.setInteraction(.pan, active: false)
 
-            #if os(iOS)
-            viewState.panHandlingAction = nil
-            #endif
-
             presentSupplementContainer(viewState.isPresentingSupplement)
         }
 
@@ -754,21 +545,13 @@ extension VideoPlayer {
             else { return }
 
             let presentedOffset = supplementContainerOffset()
-            #if os(iOS)
-            withAnimation(.spring(response: viewState.isCompact ? 0.75 : 0.6, dampingFraction: 0.8)) {
-                supplementHeight = presentedOffset
-                supplementOffset = didPresent ? -presentedOffset : -dismissedSupplementContainerOffset
-            }
-            #else
             supplementHeight = presentedOffset
             supplementOffset = didPresent ? -presentedOffset : -dismissedSupplementContainerOffset
-            #endif
 
             playerCompactBottomAnchor.constant = compactPlayerAnchorOffset
 
             let completion: (Bool) -> Void
 
-            #if os(tvOS)
             let supplementID = viewState.selectedSupplementID
             let playbackFocusRequest = !didPresent && viewState.isPresentingProgress ? UUID() : nil
             pendingPlaybackFocusRequest = playbackFocusRequest
@@ -782,9 +565,6 @@ extension VideoPlayer {
                     restorePlaybackFocusIfNeeded(playbackFocusRequest)
                 }
             }
-            #else
-            completion = { _ in }
-            #endif
 
             UIView.animate(
                 withDuration: viewState.isCompact ? 0.75 : 0.6,
@@ -802,9 +582,7 @@ extension VideoPlayer {
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
 
-            #if os(tvOS)
             view.window?.addGestureRecognizer(windowMenuGesture)
-            #endif
 
             if !didInitiallyAppear {
                 viewState.showControls()
@@ -812,11 +590,6 @@ extension VideoPlayer {
                 initialHitBlockView.removeFromSuperview()
                 didInitiallyAppear = true
             }
-
-            #if os(iOS)
-            setAccessibilityViewIsModal(true)
-            UIAccessibility.post(notification: .screenChanged, argument: view)
-            #endif
         }
 
         // MARK: - viewDidLoad
@@ -835,11 +608,9 @@ extension VideoPlayer {
             setupOnLoadViews()
             setupOnLoadConstraints()
 
-            #if os(tvOS)
             let gesture = UITapGestureRecognizer(target: self, action: #selector(handleMenuEnded))
             gesture.allowedPressTypes = [NSNumber(value: UIPress.PressType.menu.rawValue)]
             view.addGestureRecognizer(gesture)
-            #endif
         }
 
         /// Setup player view separately after view appears to hopefully
@@ -851,11 +622,7 @@ extension VideoPlayer {
             playerViewController.didMove(toParent: self)
             playerView.backgroundColor = .black
 
-            #if os(tvOS)
             let compactBottomAnchor = supplementContainerView.topAnchor
-            #else
-            let compactBottomAnchor = view.bottomAnchor
-            #endif
             let bottomAnchor = playerView.bottomAnchor.constraint(
                 equalTo: compactBottomAnchor,
                 constant: compactPlayerAnchorOffset
@@ -879,7 +646,6 @@ extension VideoPlayer {
             playbackControlsViewController.didMove(toParent: self)
             playbackControlsView.backgroundColor = .clear
 
-            #if os(tvOS)
             addChild(supplementContainerViewController)
             view.addSubview(supplementContainerView)
             supplementContainerViewController.didMove(toParent: self)
@@ -889,7 +655,6 @@ extension VideoPlayer {
             view.addSubview(overlayActionsView)
             overlayActionsViewController.didMove(toParent: self)
             overlayActionsView.backgroundColor = .clear
-            #endif
 
             view.addSubview(initialHitBlockView)
             view.bringSubviewToFront(initialHitBlockView)
@@ -899,7 +664,6 @@ extension VideoPlayer {
             supplementHeight = supplementContainerOffset(isCompact: viewLayout.usesCompactPlayer)
             supplementOffset = -dismissedSupplementContainerOffset
 
-            #if os(tvOS)
             let bottomAnchor = supplementContainerView.topAnchor.constraint(equalTo: view.bottomAnchor, constant: supplementOffset)
             supplementBottomAnchor = bottomAnchor
             let heightAnchor = supplementContainerView.heightAnchor.constraint(equalToConstant: supplementHeight)
@@ -931,17 +695,6 @@ extension VideoPlayer {
                 overlayActionsView.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -viewLayout.edgePadding),
                 overlayActionsView.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -viewLayout.edgePadding),
             ])
-            #else
-            let topAnchor = playbackControlsView.topAnchor.constraint(equalTo: view.topAnchor)
-            playbackControlsTopAnchor = topAnchor
-
-            NSLayoutConstraint.activate([
-                playbackControlsView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-                playbackControlsView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-                topAnchor,
-                playbackControlsView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            ])
-            #endif
 
             NSLayoutConstraint.activate([
                 initialHitBlockView.topAnchor.constraint(equalTo: view.topAnchor),
@@ -962,16 +715,6 @@ extension VideoPlayer {
                   lastSupplementLayout?.layout != layout || lastSupplementLayout?.safeAreaInsets != safeAreaInsets ||
                   lastSupplementLayout?.tabletop != tabletop
             else { return }
-
-            #if os(iOS)
-            if lastSupplementLayout?.tabletop != tabletop {
-                viewState.cancelTapGesture()
-                viewState.cancelScrub()
-                viewState.resetZoom()
-                viewState.panHandlingAction = nil
-                viewState.setInteraction(.pan, active: false)
-            }
-            #endif
 
             lastSupplementLayout = (layout, safeAreaInsets, tabletop)
             if viewState.layoutSize != layout.size {
@@ -1043,11 +786,6 @@ extension VideoPlayer {
         override func viewWillDisappear(_ animated: Bool) {
             super.viewWillDisappear(animated)
 
-            #if os(iOS)
-            viewState.cancelTapGesture()
-            setAccessibilityViewIsModal(false)
-            #endif
-
             isDismissing = false
             var ancestor: UIViewController? = self
 
@@ -1064,9 +802,7 @@ extension VideoPlayer {
         override func viewDidDisappear(_ animated: Bool) {
             super.viewDidDisappear(animated)
 
-            #if os(tvOS)
             windowMenuGesture.view?.removeGestureRecognizer(windowMenuGesture)
-            #endif
 
             // Covering the player with a full-screen sheet does not end playback.
             if isDismissing {
@@ -1092,21 +828,8 @@ extension VideoPlayer {
             viewState.disconnect()
         }
 
-        #if os(iOS)
-        private func setAccessibilityViewIsModal(_ isModal: Bool) {
-            var controller: UIViewController = self
-
-            while let parent = controller.parent {
-                controller = parent
-            }
-
-            controller.view.accessibilityViewIsModal = isModal
-        }
-        #endif
-
         // MARK: - tvOS
 
-        #if os(tvOS)
         private lazy var windowMenuGesture: UITapGestureRecognizer = {
             let gesture = UITapGestureRecognizer()
             gesture.allowedPressTypes = [NSNumber(value: UIPress.PressType.menu.rawValue)]
@@ -1361,13 +1084,11 @@ extension VideoPlayer {
                 mediaSession.stop()
             }
         }
-        #endif
     }
 }
 
 // MARK: - tvOS PressEvent
 
-#if os(tvOS)
 extension VideoPlayer.UIContainerViewController {
 
     struct PressEvent {
@@ -1407,4 +1128,3 @@ extension VideoPlayer.UIContainerViewController: UIGestureRecognizerDelegate {
         true
     }
 }
-#endif

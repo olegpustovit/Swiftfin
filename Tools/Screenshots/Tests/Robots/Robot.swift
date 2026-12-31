@@ -73,43 +73,27 @@ final class Robot {
                 return
             }
 
-            #if os(tvOS)
             XCUIRemote.shared.press(.down)
-            #else
-            app.swipeUp()
-            #endif
         }
     }
 
     func tap(_ element: XCUIElement) {
         waitFor(element)
 
-        #if os(tvOS)
         focus(element)
         XCUIRemote.shared.press(.select)
-        #else
-        element.tap()
-        #endif
     }
 
     func type(_ text: String, into field: XCUIElement) {
         tap(field)
         app.typeText(text)
 
-        #if os(tvOS)
         XCUIRemote.shared.press(.menu)
-        #endif
     }
 
     func goBack() -> Self {
-        #if os(tvOS)
         XCUIRemote.shared.press(.menu)
         sleep(2)
-        #else
-        let back = button("BackButton")
-
-        tap(back.exists ? back : app.navigationBars.buttons.element(boundBy: 0))
-        #endif
 
         return self
     }
@@ -152,13 +136,13 @@ final class Robot {
     }
 }
 
-#if os(tvOS)
 extension Robot {
 
     var focusedElement: XCUIElement {
-        app.descendants(matching: .any)
+        let focused = app.descendants(matching: .any)
             .matching(NSPredicate(format: "hasFocus == true"))
-            .firstMatch
+        // Focused containers also report focus. Navigation must use the innermost element.
+        return focused.allElementsBoundByIndex.last ?? focused.firstMatch
     }
 
     /// Containers of the focused element also report focus, so take the innermost one.
@@ -171,10 +155,20 @@ extension Robot {
         var lastWasVertical = false
 
         for _ in 0 ..< maxPresses {
-            let current = focusedElement.frame
+            let currentElement = focusedElement
+            let current = currentElement.frame
             let target = element.frame
 
-            if element.hasFocus || current.contains(target) {
+            // A focused cell may wrap its button by a few points. A screen-sized
+            // focused container must never count as focusing every control it contains.
+            let focusedWrapper = current.width > 0 && target.width > 0 && current.contains(target)
+                && current.width <= target.width + 8 && current.height <= target.height + 8
+            let matchingIdentifier = !element.identifier.isEmpty && currentElement.identifier == element.identifier
+            let matchingLabel = !element.label.isEmpty && currentElement.label == element.label
+            let focusedControl = current.intersects(target) && (matchingIdentifier || matchingLabel)
+            // A selected tab can report hasFocus while its content owns remote
+            // focus. Only the actual focused control or its tight wrapper counts.
+            if focusedControl || focusedWrapper {
                 return
             }
 
@@ -206,4 +200,3 @@ extension Robot {
         [snapshot] + snapshot.children.flatMap(flattened)
     }
 }
-#endif

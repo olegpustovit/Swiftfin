@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import Observation
 import SwiftUI
 
 enum AppStartupError: Error {
@@ -15,8 +16,9 @@ enum AppStartupError: Error {
 }
 
 @MainActor
-@Stateful
-final class RootCoordinator: ObservableObject {
+@StatefulObservable
+@Observable
+final class RootCoordinator {
 
     @CasePathable
     enum Action {
@@ -49,6 +51,7 @@ final class RootCoordinator: ObservableObject {
         do {
             try await SwiftfinStore.setupDataStack()
         } catch {
+            started = false
             throw AppStartupError.dataStack(error)
         }
     }

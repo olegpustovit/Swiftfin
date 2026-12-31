@@ -27,23 +27,4 @@ public extension TextTransferable {
             return SentTransferredFile(url)
         }
     }
-
-    #if os(iOS)
-    @ContentBuilder
-    var shareLink: some View {
-        ShareLink(
-            item: self,
-            preview: SharePreview(transferTitle)
-        )
-    }
-
-    @ContentBuilder
-    func shareLink(@ContentBuilder label: () -> some View) -> some View {
-        ShareLink(
-            item: self,
-            preview: SharePreview(transferTitle),
-            label: label
-        )
-    }
-    #endif
 }

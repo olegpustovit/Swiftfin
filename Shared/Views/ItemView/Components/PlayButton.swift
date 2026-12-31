@@ -15,7 +15,7 @@ struct PlayButton: View {
     @AppTheme
     private var theme
 
-    @ObservedObject
+    @Bindable
     var provider: ItemContentGroupProvider
 
     @PlayMedia
@@ -28,6 +28,7 @@ struct PlayButton: View {
     }
 
     private func play(fromBeginning: Bool = false) {
+        provider.logger.info("Detail play action selected")
         guard var playbackIntent = provider.playbackIntent else {
             provider.logger.error("Play selected with no playback intent")
             return
@@ -41,7 +42,7 @@ struct PlayButton: View {
     }
 
     @ContentBuilder
-    var body: some View {
+    private var resumeButton: some View {
         Button {
             play()
         } label: {
@@ -55,6 +56,17 @@ struct PlayButton: View {
                         Marquee(mediaSource, speed: 40, delay: 3, fade: 5)
                             .font(.caption)
                             .fontWeight(.medium)
+                    }
+
+                    if let item = provider.playbackIntent?.item,
+                       (item.userData?.playbackPositionTicks ?? 0) > 0 {
+                        if let remaining = item.progressLabel {
+                            Text(L10n.posterAccessibilityRemaining(remaining)).font(.caption2)
+                        }
+                        ProgressView(value: item.progressPercentage ?? 0)
+                            .frame(maxWidth: 240)
+                            .tint(.primary)
+                            .accessibilityHidden(true)
                     }
                 }
             }
@@ -72,6 +84,7 @@ struct PlayButton: View {
         }
         .buttonBorderShape(.capsule)
         .buttonStyle(BasicHoverButtonStyle())
+        .accessibilityIdentifier("detailPlay")
         .accessibilityLabel(L10n.play)
         .accessibilityValue(provider.playbackIntent?.item.playButtonLabel ?? L10n.play)
         .contextMenu {
@@ -82,5 +95,30 @@ struct PlayButton: View {
             }
         }
         .disabled(provider.playbackIntent == nil)
+    }
+
+    @ContentBuilder
+    var body: some View {
+        resumeButton
+    }
+}
+
+struct StartOverButton: View {
+
+    @Bindable
+    var provider: ItemContentGroupProvider
+    @PlayMedia
+    private var playMedia
+
+    @ContentBuilder
+    var body: some View {
+        Button(L10n.playFromBeginning, systemImage: "gobackward") {
+            guard var intent = provider.playbackIntent else { return }
+
+            intent.configuration.startSeconds = .zero
+            playMedia(intent: intent)
+        }
+        .buttonBorderShape(.capsule)
+        .accessibilityIdentifier("startOver")
     }
 }

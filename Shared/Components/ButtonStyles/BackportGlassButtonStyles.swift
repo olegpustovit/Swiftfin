@@ -98,9 +98,7 @@ private struct BackportGlassButtonStyleBody: View {
         switch prominence {
         case .standard:
             nativeButton
-                #if !os(iOS)
-                    .buttonStyle(.glass)
-                #endif
+                .buttonStyle(.glass)
 
         case .prominent:
             nativeButton
@@ -158,11 +156,7 @@ private struct BackportGlassButtonStyleBody: View {
                 .padding(fallbackPadding)
         }
 
-        #if os(tvOS)
         button
-        #else
-        button.buttonStyle(.borderless)
-        #endif
     }
 
     @ContentBuilder

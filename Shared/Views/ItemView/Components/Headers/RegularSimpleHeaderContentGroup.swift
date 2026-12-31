@@ -25,7 +25,7 @@ extension ItemView {
             @AdaptiveLayout
             private var viewLayout
 
-            @ObservedObject
+            @Bindable
             var provider: ItemContentGroupProvider
 
             @StoredValue(.User.itemViewAttributes)

@@ -1,4 +1,4 @@
-# Contributing to Swiftfin
+# Contributing to the Apple TV fork
 
 > Thank you for your interest in contributing to the Jellyfin (Swiftfin) project! This page and its children describe the ways you can contribute, as well as some of our policies. This should help guide you through your first Issue or PR.
 
@@ -25,14 +25,14 @@ Create the `XcodeConfig/DevelopmentTeam.xcconfig` file [through Xcode](https://d
 
 ```
 DEVELOPMENT_TEAM = ""
-PRODUCT_BUNDLE_IDENTIFIER = org.jellyfin.swiftfin
+PRODUCT_BUNDLE_IDENTIFIER = com.microapps.swiftfinx
 ```
 
 Update the `DEVELOPMENT_TEAM` value with your Team ID. This can be found by:
 - Setting the `Development Team` value under the `Signing & Capabilities` tab in Xcode and get the value from source control. Make sure to discard this change.
 - Logging into your Apple Developer account and [view your membership details](https://developer.apple.com/account/#/membership). It will be listed next to `Team ID`.
 
-You can change the `PRODUCT_BUNDLE_IDENTIFIER` value to have multiple builds of Swiftfin on your devices or for provisioning purposes.
+When changing the app bundle identifier, also update the **Swiftfin X Top Shelf** target identifier so it begins with the app identifier plus a dot. Configure `SWIFTFIN_APP_GROUP`, `SWIFTFIN_SHARED_KEYCHAIN` and `SWIFTFIN_SHARED_KEYCHAIN_ACCESS_GROUP` for your signing team. The shared keychain group defaults to the development team prefix; teams using a legacy App ID prefix can override the full group explicitly.
 
 `DevelopmentTeam.xcconfig` is already added to the `.gitignore`.
 
@@ -45,6 +45,8 @@ Swiftfin is built using the Xcode version pinned in our [CI workflow](https://gi
 Swiftfin can be tested using Xcode's built-in Simulator or on real hardware. See Apple's guide on [Running your app in Simulator or on a device](https://developer.apple.com/documentation/xcode/running-your-app-in-simulator-or-on-a-device/) for instructions on both approaches.
 
 > **Note:** Some functionality behaves differently between the Simulator and real devices, including picture-in-picture, device storage, and local network access. In these scenarios, it is recommended to test code changes on real hardware to ensure correct behavior.
+
+This workspace develops the `tvos-only` branch. Keep upstream contributions separate; do not open upstream pull requests from this workspace. The last universal app is preserved at `last-universal`.
 
 ## Git Flow
 
@@ -83,4 +85,4 @@ If you would like to develop a new feature, create a Feature Request to discuss 
 
 Other code work like bug fixes, issues with `Developer` tags, localizations, and accessibility efforts are welcome to be picked up at any time.
 
-If you notice undesirable behavior, would like to make a UI/UX tweak, or have a question about implementations, create an issue or ask in the iOS Matrix/Discord channel for insights.
+If you notice undesirable behavior, would like to make a UI/UX tweak, or have a question about implementations, create an issue or ask in the Swiftfin Matrix/Discord channel for insights.

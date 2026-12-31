@@ -13,6 +13,9 @@ import SwiftUI
 
 struct ItemView: View {
 
+    @Environment(\.accessibilityReduceMotion)
+    private var reduceMotion
+
     enum Component {
 
         static let header = "itemView-header"
@@ -32,22 +35,22 @@ struct ItemView: View {
     @Router
     private var router
 
-    @State
+    @LazyState
     private var viewModel: ContentGroupViewModel<ItemContentGroupProvider>
 
-    @StateObject
-    private var deleteViewModel: ItemEditorViewModel
-    @StateObject
+    @LazyState
+    private var deleteViewModel: ItemMaintenanceViewModel
+    @LazyState
     private var focusCoordinator = FocusCoordinator(initial: Component.play)
-    @StateObject
+    @LazyState
     private var provider: ItemContentGroupProvider
 
     private var buttonConfiguration = ItemActionButtons.Configuration()
 
     init(provider: ItemContentGroupProvider) {
-        self._deleteViewModel = StateObject(wrappedValue: ItemEditorViewModel(item: provider.item))
-        self._provider = StateObject(wrappedValue: provider)
-        self._viewModel = State(initialValue: ContentGroupViewModel(provider: provider))
+        self._deleteViewModel = LazyState(wrappedValue: ItemMaintenanceViewModel(item: provider.item))
+        self._provider = LazyState(wrappedValue: provider)
+        self._viewModel = LazyState(wrappedValue: ContentGroupViewModel(provider: provider))
     }
 
     private var isCompact: Bool {
@@ -96,20 +99,38 @@ struct ItemView: View {
             RegularSimpleHeaderContentGroup(provider: provider)
         }
 
+        if viewModel.groups.isEmpty {
+            switch viewModel.state {
+            case .initial, .refreshing:
+                return [header, DetailLifecycleGroup(phase: .loading, retry: viewModel.refresh)]
+
+            case .error:
+                return [header, DetailLifecycleGroup(
+                    phase: .failed(viewModel.error ?? ErrorMessage(L10n.unknownError)),
+                    retry: viewModel.refresh
+                )]
+
+            case .content:
+                break
+            }
+        }
         return [header] + viewModel.groups
     }
 
     @ContentBuilder
     private var content: some View {
-        if isEnhanced, !viewLayout.isLarge {
-            BlurredNavigationBarScrollView(groups: contentGroups)
-        } else {
-            ContentGroupScrollView(
-                provider: provider,
-                groups: contentGroups,
-                isEnhanced: isEnhanced
-            )
+        Group {
+            if isEnhanced, !viewLayout.isLarge {
+                BlurredNavigationBarScrollView(groups: contentGroups)
+            } else {
+                ContentGroupScrollView(
+                    provider: provider,
+                    groups: contentGroups,
+                    isEnhanced: isEnhanced
+                )
+            }
         }
+        .onAppear { UXSignposts.poster.emitEvent("DetailSnapshotVisible") }
     }
 
     @ContentBuilder
@@ -129,10 +150,28 @@ struct ItemView: View {
                 switch viewModel.state {
                 case .content:
                     content
+
                 case .error:
-                    viewModel.error.map(ErrorView.init)
+                    if provider.item.name != nil {
+                        content
+                    } else {
+                        StateContainer(phase: .failed(viewModel.error ?? ErrorMessage(L10n.unknownError)), retry: viewModel.refresh) {
+                            content
+                        } placeholder: {
+                            ScreenSkeleton()
+                        }
+                    }
+
                 case .initial, .refreshing:
-                    ProgressView()
+                    if provider.item.name != nil {
+                        content
+                    } else {
+                        StateContainer(phase: .loading, retry: viewModel.refresh) {
+                            content
+                        } placeholder: {
+                            ScreenSkeleton()
+                        }
+                    }
                 }
             }
             .layoutContainer(size: CGSize(
@@ -149,8 +188,8 @@ struct ItemView: View {
         }
         .ignoresSafeArea(.container, edges: viewLayout.isLarge ? [] : .horizontal)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .animation(.linear(duration: 0.2), value: viewModel.state)
-        .animation(.linear(duration: 0.2), value: viewModel.background.states)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: viewModel.state)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: viewModel.background.states)
         .toolbarTitleDisplayMode(.inline)
         .navigationTitle(provider.item.displayTitle)
         .refreshable {
@@ -159,7 +198,7 @@ struct ItemView: View {
         .onFirstAppear {
             viewModel.refresh()
         }
-        .environmentObject(focusCoordinator)
+        .environment(focusCoordinator)
         .confirmationDialog(
             L10n.deleteItemConfirmationMessage,
             isPresented: $provider.isPresentingDeleteConfirmation,
@@ -178,29 +217,9 @@ struct ItemView: View {
                 router.dismiss()
             }
         }
-        .errorMessage($deleteViewModel.error)
+        .actionErrors(deleteViewModel.core.errorPublisher)
         .errorMessage($provider.actionError)
-        #if os(tvOS)
         .toolbarVisibility(.hidden, for: .navigationBar)
-        #else
-        .toolbarBackground(isEnhanced ? .hidden : .automatic, for: .navigationBar)
-        .toolbar {
-            if isEnhanced {
-                ToolbarItem(placement: .principal) {
-                    Color.clear.frame(width: 0, height: 0)
-                }
-            }
-        }
-        .navigationBarMenuButton(
-            isLoading: viewModel.background.is(.refreshing),
-            isHidden: overflow.isEmpty && menu.isEmpty
-        ) {
-            ItemActionButtons.MenuContent(
-                provider: provider,
-                buttons: overflow,
-                menuButtons: menu
-            )
-        }
-        #endif
+        .accessibilityIdentifier("itemDetail")
     }
 }

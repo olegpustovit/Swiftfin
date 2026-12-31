@@ -13,13 +13,12 @@ import SwiftUI
 typealias ContentGroupBuilder = ArrayBuilder<any ContentGroup>
 
 @MainActor
-protocol ContentGroup<ViewModel>: Identifiable {
+protocol ContentGroup<ViewModel>: Identifiable, GroupModelRetention where ViewModel: WithRefresh {
 
     associatedtype Body: View
-    associatedtype ViewModel: WithRefresh
 
     var id: String { get }
-    var viewModel: ViewModel { get }
+    var viewModel: ViewModel { get set }
     var _shouldBeResolved: Bool { get }
 
     @ContentBuilder
@@ -36,6 +35,7 @@ extension ContentGroup {
 extension ContentGroup where ViewModel == Empty {
 
     var viewModel: Empty {
-        .init()
+        get { .init() }
+        set {}
     }
 }

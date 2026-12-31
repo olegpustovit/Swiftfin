@@ -54,7 +54,7 @@ xcodebuild \
     -allowProvisioningDeviceRegistration \
     -skipMacroValidation \
     -skipPackagePluginValidation \
-    build | grep -E "error:|warning: .*signing|\*\* BUILD" || true
+    build 2>&1 | tee "$DERIVED-build.log" | { grep -E "error:|warning: .*signing|\*\* BUILD" || true; }
 
 APP="$DERIVED/Build/Products/$CONFIGURATION-appletvos/Swiftfin.app"
 if [[ ! -d "$APP" ]]; then

@@ -178,7 +178,11 @@ final class MediaPlayerItem {
         guard let mediaSession, mediaSession.playbackItem === self else { return }
 
         if baseItem.mediaType != .audio {
+            #if DEBUG
+            let segments = MediaSegmentObserver.fixtureLoader.map { MediaSegmentObserver(load: $0) } ?? MediaSegmentObserver()
+            #else
             let segments = MediaSegmentObserver()
+            #endif
             self.segments = segments
             segmentObservation = segments.observe(mediaSession)
         }

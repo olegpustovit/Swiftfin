@@ -14,6 +14,9 @@ import SwiftUI
 
 struct ContentGroupView<Provider: ContentGroupProvider>: View {
 
+    @Environment(\.accessibilityReduceMotion)
+    private var reduceMotion
+
     private enum Focus: String {
 
         case content = "contentGroup-content"
@@ -30,17 +33,17 @@ struct ContentGroupView<Provider: ContentGroupProvider>: View {
 
     @State
     private var contentGroupOptions: ContentGroupParentOption = .init()
-    @State
+    @LazyState
     private var viewModel: ContentGroupViewModel<Provider>
 
-    @StateObject
+    @LazyState
     private var focusCoordinator = FocusCoordinator(waitingFor: Focus.content.rawValue, focusPlaceholder: true)
 
     @TabItemSelected
     private var tabItemSelected
 
     init(provider: Provider) {
-        _viewModel = State(initialValue: ContentGroupViewModel(provider: provider))
+        _viewModel = LazyState(wrappedValue: ContentGroupViewModel(provider: provider))
     }
 
     @ContentBuilder
@@ -64,9 +67,7 @@ struct ContentGroupView<Provider: ContentGroupProvider>: View {
                 }
             }
             .trackingFrame(for: .scrollView)
-            #if os(tvOS)
             .coordinatedFocus(Focus.content.rawValue)
-            #endif
             .ignoresSafeArea(
                 .container,
                 edges: viewLayout
@@ -86,95 +87,45 @@ struct ContentGroupView<Provider: ContentGroupProvider>: View {
         }
     }
 
+    private var phase: ViewPhase {
+        if viewModel.groups.isNotEmpty {
+            return .content
+        }
+        switch viewModel.state {
+        case .initial, .refreshing: return .loading
+        case .content: return .empty
+        case .error: return .failed(viewModel.error ?? ErrorMessage(L10n.unknownError))
+        }
+    }
+
     @ContentBuilder
     private var groupContent: some View {
-        ZStack {
-            switch viewModel.state {
-            case .content:
-                if viewModel.groups.isEmpty {
-                    ContentUnavailableView(
-                        L10n.noResults.localizedCapitalized,
-                        systemImage: "rectangle.on.rectangle.slash"
-                    )
-                    .focusable()
-                    #if os(tvOS)
-                    .coordinatedFocus(.fallback)
-                    #endif
-                } else {
-                    contentView
-                }
-
-            case .error:
-                viewModel.error.map(ErrorView.init)
-                    #if os(tvOS)
-                        .coordinatedFocus(.fallback)
-                    #endif
-
-            case .initial, .refreshing:
-                ProgressView()
-                    #if os(tvOS)
-                        .coordinatedFocus(.placeholder)
-                    #endif
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .ignoresSafeArea(edges: .all)
-            }
+        StateContainer(phase: phase, retry: viewModel.refresh) {
+            contentView
+        } placeholder: {
+            ScreenSkeleton()
         }
     }
 
     @ContentBuilder
     var body: some View {
-        Group {
-            #if os(tvOS)
-            groupContent
-            #else
-            GeometryReader { geometry in
-                let safeArea = frameForParentView[.navigationStack]?.safeAreaInsets ?? geometry.safeAreaInsets
-                let horizontalInsets = EdgeInsets(
-                    top: 0,
-                    leading: safeArea.leading,
-                    bottom: 0,
-                    trailing: safeArea.trailing
-                )
-
-                groupContent
-                    .layoutContainer(size: CGSize(
-                        width: max(0, geometry.size.width - horizontalInsets.leading - horizontalInsets.trailing),
-                        height: geometry.size.height
-                    ))
-                    .padding(horizontalInsets)
-                    .frame(width: geometry.size.width, height: geometry.size.height)
-                    .animation(.smooth(duration: 0.35), value: horizontalInsets)
+        groupContent
+            .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: viewModel.state)
+            .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: viewModel.background.states)
+            .navigationTitle(viewModel.provider.displayTitle)
+            .toolbar(router.isRootOfPath ? .hidden : .automatic, for: .navigationBar)
+            .onFirstAppear {
+                viewModel.refresh()
             }
-            .ignoresSafeArea(.container, edges: .horizontal)
-            #endif
-        }
-        .animation(.linear(duration: 0.2), value: viewModel.state)
-        .animation(.linear(duration: 0.2), value: viewModel.background.states)
-        .navigationTitle(viewModel.provider.displayTitle)
-        #if os(iOS)
-        .toolbarTitleDisplayMode(router.isRootOfPath ? .inlineLarge : .inline)
-        #elseif os(tvOS)
-        .toolbar(router.isRootOfPath ? .hidden : .automatic, for: .navigationBar)
-        #endif
-        .onFirstAppear {
-            viewModel.refresh()
-        }
-        .refreshable {
-            viewModel.refresh()
-        }
-        .sinceLastDisappear { interval in
-            viewModel.refreshIfNeeded(sinceLastDisappear: interval)
-        }
-        .onSceneWillEnterForeground {
-            viewModel.refreshIfPendingChanges()
-        }
-        .topBarTrailing {
-            if #unavailable(iOS 26.0) {
-                if viewModel.background.is(.refreshing) {
-                    ProgressView()
-                }
+            .refreshable {
+                viewModel.refresh()
             }
-        }
-        .environmentObject(focusCoordinator)
+            .sinceLastDisappear { interval in
+                viewModel.refreshIfNeeded(sinceLastDisappear: interval)
+            }
+            .onSceneWillEnterForeground {
+                viewModel.refreshIfPendingChanges()
+            }
+            .environment(focusCoordinator)
     }
 }

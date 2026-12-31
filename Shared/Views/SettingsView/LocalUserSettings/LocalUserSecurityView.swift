@@ -27,7 +27,7 @@ struct LocalUserSecurityView: View {
     @State
     private var signInPolicy: LocalUserAccessPolicy = .none
 
-    @StateObject
+    @LazyState
     private var viewModel = LocalUserSecurityViewModel()
 
     @MainActor
@@ -76,9 +76,6 @@ struct LocalUserSecurityView: View {
 
             if signInPolicy == .requirePin {
                 Section {
-                    #if os(iOS)
-                    TextField(L10n.hint, text: $pinHint)
-                    #else
                     StateAdapter(initialValue: (isPresented: false, hint: pinHint)) { alert in
                         ChevronButton(L10n.hint, content: pinHint) {
                             alert.isPresented.wrappedValue = true
@@ -95,7 +92,6 @@ struct LocalUserSecurityView: View {
                             Text(L10n.setPinHintDescription)
                         }
                     }
-                    #endif
                 } header: {
                     Text(L10n.hint)
                 } footer: {
@@ -122,18 +118,7 @@ struct LocalUserSecurityView: View {
                 }
 
                 Group {
-                    #if os(iOS)
-                    if #available(iOS 26, *), !isChangingPIN {
-                        Button(L10n.save, role: .confirm, action: saveAction)
-                    } else {
-                        Button(isChangingPIN ? L10n.changePin : L10n.save, action: saveAction)
-                            .backport
-                            .buttonStyle(.glassProminent)
-                            .controlSize(.small)
-                    }
-                    #else
                     Button(isChangingPIN ? L10n.changePin : L10n.save, action: saveAction)
-                    #endif
                 }
             }
         }
@@ -143,9 +128,6 @@ struct LocalUserSecurityView: View {
     @ContentBuilder
     private var securitySection: some View {
         Section(L10n.security) {
-            #if os(iOS)
-            Picker(L10n.security, selection: $signInPolicy)
-            #else
             Toggle(
                 L10n.pin,
                 isOn: $signInPolicy.map(
@@ -153,7 +135,6 @@ struct LocalUserSecurityView: View {
                     setter: { $0 ? .requirePin : .none }
                 )
             )
-            #endif
         } footer: {
             Text(L10n.additionalSecurityAccessDescription)
         } learnMore: {
@@ -161,13 +142,6 @@ struct LocalUserSecurityView: View {
                 LocalUserAccessPolicy.none.displayTitle,
                 value: L10n.saveUserWithoutAuthDescription
             )
-
-            #if os(iOS)
-            LabeledContent(
-                LocalUserAccessPolicy.requireDeviceAuthentication.displayTitle,
-                value: L10n.requireDeviceAuthDescription
-            )
-            #endif
 
             LabeledContent(
                 LocalUserAccessPolicy.requirePin.displayTitle,

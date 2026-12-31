@@ -23,7 +23,7 @@ struct PresentationControllerShouldDismissPreferenceKey: PreferenceKey {
 
 struct NavigationInjectionView: View {
 
-    @StateObject
+    @LazyState
     private var coordinator: NavigationCoordinator
 
     @State
@@ -35,7 +35,7 @@ struct NavigationInjectionView: View {
         coordinator: @autoclosure @escaping () -> NavigationCoordinator,
         @ContentBuilder content: @escaping () -> some View
     ) {
-        _coordinator = StateObject(wrappedValue: coordinator())
+        _coordinator = LazyState(wrappedValue: coordinator())
         self.content = AnyView(content())
     }
 
@@ -44,9 +44,11 @@ struct NavigationInjectionView: View {
         NavigationStack(path: $coordinator.path) {
             content
                 .trackingFrame(for: .layoutContainer)
+                .modifier(NavigationPresentationHost(coordinator: coordinator, isActive: coordinator.path.isEmpty))
                 .navigationDestination(for: NavigationRoute.self) { route in
                     route.destination
                         .trackingFrame(for: .layoutContainer)
+                        .modifier(NavigationPresentationHost(coordinator: coordinator, isActive: coordinator.path.last?.id == route.id))
                         .removingViewContext(.isTabRoot)
                         .environment(
                             \.router,
@@ -65,77 +67,48 @@ struct NavigationInjectionView: View {
                 isRootOfPath: true
             )
         )
-        .environmentObject(coordinator)
-        #if os(tvOS)
-        .fullScreenCover(
-            item: $coordinator.presentedSheet
-        ) {
-            coordinator.presentedSheet = nil
-        } content: { presentedRoute in
-            NavigationInjectionView(coordinator: presentedRoute.coordinator) {
-                presentedRoute.route
-                    .destination
-                    .removingViewContext(.isTabRoot)
+        .environment(coordinator)
+    }
+}
+
+/// Presents modals from the visible destination of the navigation stack.
+private struct NavigationPresentationHost: ViewModifier {
+
+    @Bindable
+    var coordinator: NavigationCoordinator
+    let isActive: Bool
+
+    private var sheet: Binding<NavigationCoordinator.PresentedRoute?> {
+        Binding(get: { isActive ? coordinator.presentedSheet : nil }, set: {
+            if isActive {
+                coordinator.presentedSheet = $0
             }
-            .transformEnvironment(\.frameForParentView) { $0[.tabView] = nil }
-            .background(.regularMaterial)
-        }
-        .fullScreenCover(
-            item: $coordinator.presentedFullScreen
-        ) { presentedRoute in
-            NavigationInjectionView(coordinator: presentedRoute.coordinator) {
-                presentedRoute.route
-                    .destination
-                    .removingViewContext(.isTabRoot)
+        })
+    }
+
+    private var fullScreen: Binding<NavigationCoordinator.PresentedRoute?> {
+        Binding(get: { isActive ? coordinator.presentedFullScreen : nil }, set: {
+            if isActive {
+                coordinator.presentedFullScreen = $0
             }
-            .transformEnvironment(\.frameForParentView) { $0[.tabView] = nil }
-        }
-        #else
-        .sheet(
-            item: $coordinator.presentedSheet
-        ) {
-            coordinator.presentedSheet = nil
-        } content: { presentedRoute in
-            NavigationInjectionView(coordinator: presentedRoute.coordinator) {
-                presentedRoute.route
-                    .destination
-                    .removingViewContext(.isTabRoot)
-            }
-        }
-        .presentation(
-            $coordinator.presentedFullScreen,
-            transition: .zoomIfAvailable(
-                .init(
-                    dimmingVisualEffect: .systemThickMaterialDark,
-                    prefersScalePresentingView: false
-                ),
-                options: .init(
-                    isInteractive: isPresentationInteractive,
-                    modalPresentationCapturesStatusBarAppearance: true,
-                    preferredPresentationSafeAreaInsets: .zero,
-                ),
-                otherwise: .slide(
-                    .init(edge: .bottom),
-                    options: .init(
-                        isInteractive: isPresentationInteractive,
-                        modalPresentationCapturesStatusBarAppearance: true
-                    )
-                )
-            )
-        ) { presentedRouteBinding in
-            PreferencesView {
-                NavigationInjectionView(coordinator: presentedRouteBinding.wrappedValue.coordinator) {
-                    presentedRouteBinding.wrappedValue
-                        .route
-                        .destination
-                        .removingViewContext(.isTabRoot)
-                        .onPreferenceChange(PresentationControllerShouldDismissPreferenceKey.self) { newValue in
-                            isPresentationInteractive = newValue
-                        }
+        })
+    }
+
+    @ContentBuilder
+    func body(content: Content) -> some View {
+        content
+            .fullScreenCover(item: sheet) { presented in
+                NavigationInjectionView(coordinator: presented.coordinator) {
+                    presented.route.destination.removingViewContext(.isTabRoot)
                 }
+                .transformEnvironment(\.frameForParentView) { $0[.tabView] = nil }
+                .background(.regularMaterial)
             }
-            .background(.black)
-        }
-        #endif
+            .fullScreenCover(item: fullScreen) { presented in
+                NavigationInjectionView(coordinator: presented.coordinator) {
+                    presented.route.destination.removingViewContext(.isTabRoot)
+                }
+                .transformEnvironment(\.frameForParentView) { $0[.tabView] = nil }
+            }
     }
 }

@@ -23,10 +23,6 @@ enum VideoPlayerActionButton: String, CaseIterable, Displayable, Equatable, Iden
     case previousChapter
     case sleepTimer
     case subtitles
-    #if os(iOS)
-    case gestureLock
-    case playbackDestination
-    #endif
     case subtitleOffset
 
     var displayTitle: String {
@@ -57,12 +53,6 @@ enum VideoPlayerActionButton: String, CaseIterable, Displayable, Equatable, Iden
             L10n.sleepTimer
         case .subtitles:
             L10n.subtitles
-        #if os(iOS)
-        case .gestureLock:
-            L10n.gestureLock
-        case .playbackDestination:
-            L10n.cast
-        #endif
         case .subtitleOffset:
             L10n.subtitleOffset
         }
@@ -72,7 +62,6 @@ enum VideoPlayerActionButton: String, CaseIterable, Displayable, Equatable, Iden
         rawValue
     }
 
-    #if os(tvOS)
     var systemImage: String {
         switch self {
         case .aspectFill: "arrow.up.left.and.arrow.down.right"
@@ -104,69 +93,9 @@ enum VideoPlayerActionButton: String, CaseIterable, Displayable, Equatable, Iden
             systemImage
         }
     }
-    #else
-    var systemImage: String {
-        let usesLiquidGlassSymbols = if #available(iOS 26.0, *) {
-            true
-        } else {
-            false
-        }
-
-        return switch self {
-        case .aspectFill: "arrow.up.left.and.arrow.down.right"
-        case .audio: "speaker.wave.2.fill"
-        case .audioOffset: "waveform.path"
-        case .autoPlay: usesLiquidGlassSymbols ? "play.fill" : "play.circle.fill"
-        case .playbackDestination: "airplayvideo"
-        case .gestureLock: usesLiquidGlassSymbols ? "lock.fill" : "lock.circle.fill"
-        case .pictureInPicture: "pip.enter"
-        case .playbackSpeed: "speedometer"
-        case .playbackSettings: usesLiquidGlassSymbols ? "tv" : "tv.circle.fill"
-        case .playNextItem: usesLiquidGlassSymbols ? "forward.end.fill" : "forward.end.circle.fill"
-        case .playPreviousItem: usesLiquidGlassSymbols ? "backward.end.fill" : "backward.end.circle.fill"
-        case .nextChapter: usesLiquidGlassSymbols ? "forward.frame.fill" : "forward.frame"
-        case .previousChapter: usesLiquidGlassSymbols ? "backward.frame.fill" : "backward.frame"
-        case .sleepTimer: "moon.zzz"
-        case .subtitles: "captions.bubble.fill"
-        case .subtitleOffset: "textformat.abc"
-        }
-    }
-
-    var secondarySystemImage: String {
-        switch self {
-        case .aspectFill: "arrow.down.right.and.arrow.up.left"
-
-        case .audio: "speaker.wave.2"
-
-        case .autoPlay:
-            if #available(iOS 26.0, *) {
-                "stop"
-            } else {
-                "stop.circle"
-            }
-
-        case .gestureLock: "lock.open.fill"
-
-        case .pictureInPicture: "pip.exit"
-
-        case .sleepTimer: "moon.zzz.fill"
-
-        case .subtitles: "captions.bubble"
-
-        default:
-            systemImage
-        }
-    }
-    #endif
 
     static var supportedCases: [Self] {
-        #if os(iOS)
-        allCases.filter { $0 != .playbackDestination || Defaults[.Experimental.chromecast] }
-        #elseif os(tvOS)
         allCases.filter { $0 != .pictureInPicture }
-        #else
-        allCases
-        #endif
     }
 
     static let defaultBarActionButtons: [VideoPlayerActionButton] = {
@@ -176,9 +105,6 @@ enum VideoPlayerActionButton: String, CaseIterable, Displayable, Equatable, Iden
             .playPreviousItem,
             .playNextItem,
         ]
-        #if os(iOS)
-        buttons.append(.playbackDestination)
-        #endif
         return buttons
     }()
 

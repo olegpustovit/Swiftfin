@@ -35,7 +35,10 @@ struct ItemTypeContentGroupProvider: ContentGroupProvider {
         pageSize: Int = 20,
         environment: Environment = .default
     ) {
-        self.id = UUID().uuidString
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let filtersID = (try? encoder.encode(environment.filters).base64EncodedString()) ?? "default"
+        self.id = "types.\(parent?.id ?? parent?.displayTitle ?? "all").\(itemTypes.map(\.rawValue).sorted().joined(separator: ",")).\(filtersID)"
         self.displayTitle = parent?.displayTitle ?? ""
         self.itemTypes = itemTypes
         self.pageSize = pageSize

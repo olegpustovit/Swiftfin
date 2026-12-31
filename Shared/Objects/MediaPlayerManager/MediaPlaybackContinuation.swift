@@ -11,13 +11,13 @@ import JellyfinAPI
 
 /// Snapshots persistent track choices at an item transition, before the old item is detached.
 /// Stream indexes belong to one media source and must be matched again for the next episode.
-struct MediaPlaybackContinuation {
+struct MediaPlaybackContinuation: Codable {
 
     private let itemID: String
     private let seriesID: String
-    private let audio: MediaStream?
-    private let subtitle: MediaStream?
-    private let subtitlesOff: Bool
+    private var audio: MediaStream?
+    private var subtitle: MediaStream?
+    private var subtitlesOff: Bool
 
     init?(
         item: BaseItemDto,
@@ -47,8 +47,40 @@ struct MediaPlaybackContinuation {
         guard audio != nil || subtitle != nil || subtitlesOff else { return nil }
     }
 
-    func selection(for item: BaseItemDto, in source: MediaSourceInfo) -> (audio: Int?, subtitle: Int?) {
-        guard item.type == .episode, item.id != itemID, item.seriesID == seriesID else { return (nil, nil) }
+    static func recording(
+        _ previous: Self?,
+        item: BaseItemDto,
+        source: MediaSourceInfo,
+        audio audioIndex: Int?,
+        subtitle subtitleIndex: Int?
+    ) -> Self? {
+        var configuration = UserConfiguration()
+        configuration.isRememberAudioSelections = true
+        configuration.isRememberSubtitleSelections = true
+        guard var updated = Self(
+            item: item,
+            source: source,
+            audioStreamIndex: audioIndex,
+            subtitleStreamIndex: subtitleIndex,
+            configuration: configuration
+        ) else { return previous }
+
+        if previous?.seriesID == updated.seriesID {
+            updated.audio = updated.audio ?? previous?.audio
+            if subtitleIndex == nil || (updated.subtitle == nil && !updated.subtitlesOff) {
+                updated.subtitle = previous?.subtitle
+                updated.subtitlesOff = previous?.subtitlesOff ?? false
+            }
+        }
+        return updated
+    }
+
+    func selection(
+        for item: BaseItemDto,
+        in source: MediaSourceInfo,
+        includeCurrentEpisode: Bool = false
+    ) -> (audio: Int?, subtitle: Int?) {
+        guard item.type == .episode, item.seriesID == seriesID, includeCurrentEpisode || item.id != itemID else { return (nil, nil) }
 
         return (
             audio.flatMap { match($0, in: source, defaultIndex: source.defaultAudioStreamIndex) },
@@ -58,42 +90,85 @@ struct MediaPlaybackContinuation {
 
     private func match(_ previous: MediaStream, in source: MediaSourceInfo, defaultIndex: Int?) -> Int? {
         let language = languageCode(previous.language)
-        let candidates = (source.mediaStreams ?? []).filter { stream in
+        let previousLabels = labels(previous)
+        let previousCommentary = isCommentary(previousLabels)
+        let candidates = (source.mediaStreams ?? []).compactMap { stream -> (MediaStream, Set<String>)? in
             guard stream.type == previous.type,
                   let index = stream.index,
                   index >= 0,
                   stream.type != .audio || stream.isExternal != true,
                   stream.type != .subtitle || stream.deliveryMethod != .drop,
-                  (stream.isForced == true) == (previous.isForced == true) else { return false }
+                  (stream.isForced == true) == (previous.isForced == true) else { return nil }
+
+            let candidateLabels = labels(stream)
+            guard previous.type != .audio || isCommentary(candidateLabels) == previousCommentary else { return nil }
 
             if let language {
-                return languageCode(stream.language) == language
+                return languageCode(stream.language) == language ? (stream, candidateLabels) : nil
             }
 
             // Untagged tracks need a descriptive match. Reusing an index or codec alone can select another language.
-            return languageCode(stream.language) == nil
-                && (sameLabel(previous.title, stream.title) || sameLabel(previous.displayTitle, stream.displayTitle))
+            let hasMatchingLabel = !previousLabels.isEmpty && previousLabels == candidateLabels
+            return languageCode(stream.language) == nil && hasMatchingLabel ? (stream, candidateLabels) : nil
         }
 
         return candidates.enumerated()
             .min { lhs, rhs in
-                func rank(_ stream: MediaStream, offset: Int) -> [Int] {
-                    [
-                        sameLabel(previous.title, stream.title) ? 0 : 1,
-                        sameLabel(previous.displayTitle, stream.displayTitle) ? 0 : 1,
-                        (previous.isHearingImpaired == true) == (stream.isHearingImpaired == true) ? 0 : 1,
-                        sameLabel(previous.language, stream.language) ? 0 : 1,
-                        previous.channels == stream.channels ? 0 : 1,
-                        sameLabel(previous.codec, stream.codec) ? 0 : 1,
-                        stream.index == defaultIndex ? 0 : 1,
-                        stream.isDefault == true ? 0 : 1,
-                        offset
-                    ]
+                func rank(_ candidate: (MediaStream, Set<String>), offset: Int) -> [Int] {
+                    let (stream, candidateLabels) = candidate
+                    let shared = previousLabels.intersection(candidateLabels).count
+                    let combined = previousLabels.union(candidateLabels).count
+                    let nameScore = combined == 0 ? 0 : shared * 1000 / combined
+                    return
+                        [
+                            (previous.isHearingImpaired == true) == (stream.isHearingImpaired == true) ? 0 : 1,
+                            sameLanguageVariant(previous.language, stream.language) ? 0 : 1,
+                            sameLabel(previous.title, stream.title) ? 0 : 1,
+                            -nameScore,
+                            sameLabel(previous.displayTitle, stream.displayTitle) ? 0 : 1,
+                            previous.channels == stream.channels ? 0 : 1,
+                            sameLabel(previous.codec, stream.codec) ? 0 : 1,
+                            stream.index == defaultIndex ? 0 : 1,
+                            stream.isDefault == true ? 0 : 1,
+                            offset
+                        ]
                 }
 
                 return rank(lhs.element, offset: lhs.offset).lexicographicallyPrecedes(rank(rhs.element, offset: rhs.offset))
             }?.element
+            .0
             .index
+    }
+
+    private func labels(_ stream: MediaStream) -> Set<String> {
+        let ignored: Set<String> = [
+            "subrip",
+            "srt",
+            "ass",
+            "ssa",
+            "pgs",
+            "webvtt",
+            "aac",
+            "ac3",
+            "eac3",
+            "dts",
+            "flac",
+            "external",
+            "default"
+        ]
+        let label = (stream.title ?? stream.displayTitle ?? "")
+            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+        return Set(label.split { !$0.isLetter && !$0.isNumber }.map(String.init)).subtracting(ignored)
+    }
+
+    private func isCommentary(_ labels: Set<String>) -> Bool {
+        labels.contains("commentary") || labels.contains("commentaries")
+    }
+
+    private func sameLanguageVariant(_ lhs: String?, _ rhs: String?) -> Bool {
+        guard let lhs, let rhs else { return lhs == rhs }
+
+        return Locale.canonicalLanguageIdentifier(from: lhs) == Locale.canonicalLanguageIdentifier(from: rhs)
     }
 
     private func sameLabel(_ lhs: String?, _ rhs: String?) -> Bool {

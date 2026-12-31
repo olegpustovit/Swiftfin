@@ -20,15 +20,35 @@ import SwiftUI
 
 /// A property wrapper for a stored `AnyData` object.
 @propertyWrapper
-struct StoredValue<Value: Storable>: DynamicProperty {
+@MainActor
+struct StoredValue<Value: Storable>: @preconcurrency DynamicProperty {
 
-    @ObservedObject
-    private var observable: _GenericStoredValueObservation<Value>
+    @MainActor
+    private final class Holder {
+
+        private var current: _GenericStoredValueObservation<Value>?
+
+        func resolve(_ key: StoredValues.Key<Value>) -> _GenericStoredValueObservation<Value> {
+            if let current, current.matches(key) {
+                return current
+            }
+            let value = _GenericStoredValueObservation(key)
+            current = value
+            return value
+        }
+    }
+
+    @State
+    private var holder = Holder()
+
+    private var observable: _GenericStoredValueObservation<Value> {
+        holder.resolve(key)
+    }
 
     let key: StoredValues.Key<Value>
 
     var projectedValue: Binding<Value> {
-        $observable.value
+        Binding(get: { wrappedValue }, set: { wrappedValue = $0 })
     }
 
     var wrappedValue: Value {
@@ -42,11 +62,6 @@ struct StoredValue<Value: Storable>: DynamicProperty {
 
     init(_ key: StoredValues.Key<Value>) {
         self.key = key
-        self.observable = .init(key)
-    }
-
-    mutating func update() {
-        _observable.update()
     }
 }
 
@@ -105,11 +120,7 @@ enum StoredValues {
             self.ownerID = ownerID
 
             // tvOS only supports user defaults storage
-            #if os(tvOS)
             self.storage = .defaults
-            #else
-            self.storage = storage
-            #endif
         }
 
         /// Always returns the given value and does not

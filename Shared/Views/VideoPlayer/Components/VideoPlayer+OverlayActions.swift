@@ -32,19 +32,14 @@ extension VideoPlayer {
         var body: some View {
             ViewThatFits(in: .horizontal) {
                 buttons(axis: .horizontal)
-                #if os(tvOS)
                 ScrollView(.horizontal) {
                     buttons(axis: .horizontal)
                 }
                 .scrollIndicators(.hidden)
                 .scrollClipDisabled()
                 .fixedSize(horizontal: false, vertical: true)
-                #else
-                buttons(axis: .vertical)
-                #endif
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
-            #if os(tvOS)
             .focusSection()
             .onMoveCommand { direction in
                 if direction == .left || direction == .right,
@@ -65,7 +60,6 @@ extension VideoPlayer {
                     viewState.updateOverlayActionFocus()
                 }
             }
-            #endif
         }
 
         @ContentBuilder
@@ -89,23 +83,6 @@ extension VideoPlayer {
                     .coordinatedFocus(action.id.focusID, selection: $focusedAction)
                     .offset(x: offsets[action.id] ?? 0)
                     .opacity(1 - min(abs(offsets[action.id] ?? 0) / 60, 1))
-                    #if os(iOS)
-                    .highPriorityGesture(
-                        DragGesture(minimumDistance: 10)
-                            .onChanged { value in
-                                offsets[action.id] = value.translation.width
-                            }
-                            .onEnded { value in
-                                if abs(value.predictedEndTranslation.width) > 120 {
-                                    dismissOverlayAction(action, towards: value.predictedEndTranslation.width < 0 ? .left : .right)
-                                } else {
-                                    withAnimation(.spring(duration: 0.3)) {
-                                        offsets[action.id] = 0
-                                    }
-                                }
-                            }
-                    )
-                    #endif
                 }
             }
         }

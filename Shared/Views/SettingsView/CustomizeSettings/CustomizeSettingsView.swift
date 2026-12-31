@@ -14,22 +14,17 @@ struct CustomizeSettingsView: View {
     @Default(.Customization.Search.enabledDrawerFilters)
     private var searchEnabledDrawerFilters
 
-    #if os(tvOS)
-    @Default(.Customization.tabBarPlacement)
-    private var tabBarPlacement
-    #endif
-
     @Router
     private var router
 
     @ContentBuilder
     var body: some View {
         Form(systemImage: "gear") {
-            #if os(tvOS)
-            Section(L10n.tabBar) {
-                ListRowMenu(L10n.layout, selection: $tabBarPlacement)
+            Section(L10n.library) {
+                ChevronButton(L10n.order) {
+                    router.route(to: NavigationRoute(id: "sidebar-customization") { SidebarSettingsView() })
+                }
             }
-            #endif
 
             Section {
                 ChevronButton(L10n.search) {

@@ -13,6 +13,7 @@ import Get
 import JellyfinAPI
 import KeychainSwift
 import Logging
+import Observation
 import OrderedCollections
 import SwiftUI
 
@@ -24,8 +25,9 @@ import SwiftUI
 //       - need to make NSError wrappers anyways
 
 @MainActor
-@Stateful
-final class UserSignInViewModel: ObservableObject {
+@StatefulObservable
+@Observable
+final class UserSignInViewModel {
 
     typealias AccessPolicyPair = (policy: LocalUserAccessPolicy, evaluated: any EvaluatedLocalUserAccessPolicy)
     typealias UserStateDataPair = (state: (state: UserState, accessToken: String), data: UserDto)
@@ -92,12 +94,11 @@ final class UserSignInViewModel: ObservableObject {
         case signingIn
     }
 
-    @Published
     private(set) var isQuickConnectEnabled = false
-    @Published
+
     private(set) var publicUsers: [UserDto] = []
-    @Published
-    private(set) var serverDisclaimer: String? = nil
+
+    private(set) var serverDisclaimer: String?
 
     private let logger = Logger.swiftfin()
     private var cancellables = Set<AnyCancellable>()

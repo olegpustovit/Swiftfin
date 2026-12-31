@@ -11,6 +11,7 @@ import FactoryKit
 import Foundation
 import IdentifiedCollections
 import JellyfinAPI
+import Observation
 
 let defaultPagingLibraryPageSize = 50
 
@@ -119,6 +120,12 @@ class PagingLibraryViewModel<Library: PagingLibrary>: ViewModel, Identifiable {
     private var lastStoreRefresh = Date.distantPast
     private var nextOffset = 0
     private var nextSearchOffset = 0
+
+    #if DEBUG
+    var pagingDiagnostics: String {
+        "\(elements.count)|\(lastStoreRefresh.timeIntervalSince1970)"
+    }
+    #endif
     private(set) var searchElements: IdentifiedArrayOf<Element>
     private var searchGeneration = 0
 
@@ -130,7 +137,6 @@ class PagingLibraryViewModel<Library: PagingLibrary>: ViewModel, Identifiable {
 
             searchGeneration += 1
             hasNextSearchPage = false
-            searchElements.removeAll()
             nextSearchOffset = 0
 
             core.cancel(action: \.search)
@@ -191,6 +197,15 @@ class PagingLibraryViewModel<Library: PagingLibrary>: ViewModel, Identifiable {
 
                 case .libraryChanged:
                     self.scheduleRefreshForStoreChange()
+
+                case let .playbackStopped(itemID, next):
+                    self.elements = IdentifiedArray(
+                        self.library.elementsAfterPlaybackStop(self.elements.elements, itemID: itemID, next: next),
+                        uniquingIDsWith: { existing, _ in existing }
+                    )
+                    if self.library.shouldRefreshForUserDataChange(environment: self.environment) {
+                        self.scheduleRefreshForStoreChange()
+                    }
 
                 case let .deleted(id):
                     let removed = self.removeElements { self.matchesItemID($0.id, id) }
@@ -281,7 +296,7 @@ class PagingLibraryViewModel<Library: PagingLibrary>: ViewModel, Identifiable {
 
         hasPendingStoreRefresh = true
 
-        guard storeRefreshTask == nil else { return }
+        guard !library.defersRefreshDuringPlayback || userSession?.items.isPlaybackActive != true, storeRefreshTask == nil else { return }
 
         // Coalesce store changes and space automatic refreshes at least five seconds apart
         let delay = max(0.35, 5 - Date.now.timeIntervalSince(lastStoreRefresh))
@@ -290,6 +305,10 @@ class PagingLibraryViewModel<Library: PagingLibrary>: ViewModel, Identifiable {
             try? await Task.sleep(for: .seconds(delay))
 
             guard !Task.isCancelled, let self, !self.isInvalidated else { return }
+            guard !self.library.defersRefreshDuringPlayback || self.userSession?.items.isPlaybackActive != true else {
+                self.storeRefreshTask = nil
+                return
+            }
 
             self.hasPendingStoreRefresh = false
 
@@ -322,6 +341,12 @@ class PagingLibraryViewModel<Library: PagingLibrary>: ViewModel, Identifiable {
         core.cancel(action: \.getNextPage)
         core.cancel(action: \._actuallyGetNextPage)
         generation += 1
+
+        if StateTask.isBackground, elements.isNotEmpty {
+            try await reconcileLoadedPages()
+            return
+        }
+
         hasNextPage = true
         nextOffset = 0
 
@@ -330,6 +355,44 @@ class PagingLibraryViewModel<Library: PagingLibrary>: ViewModel, Identifiable {
         }
 
         try await loadPage(replacing: true)
+    }
+
+    /// Build a replacement off-screen so a slow or failed refresh never
+    /// collapses a scrolled library to page one or publishes a partial window.
+    private func reconcileLoadedPages() async throws {
+        let interval = UXSignposts.poster.beginInterval("LibraryWindowRefresh", id: UXSignposts.poster.makeSignpostID())
+        defer { UXSignposts.poster.endInterval("LibraryWindowRefresh", interval) }
+        let requestGeneration = generation
+        let window = LibraryRefreshWindow(offset: max(nextOffset, pageSize), visibleCount: elements.count)
+        var refreshed = IdentifiedArrayOf<Element>()
+        var offset = 0
+        var more = true
+
+        repeat {
+            let page = try pageState(offset: offset, pageSize: pageSize)
+            let response = try await library.retrievePage(environment: environment, pageState: page)
+
+            guard !Task.isCancelled, requestGeneration == generation, !isInvalidated else { return }
+
+            try page.userSession.items.validate()
+            for element in try materialize(response, pageState: page) where refreshed[id: element.id] == nil {
+                refreshed.append(element)
+            }
+
+            let progress = page.progress(returnedCount: response.count)
+            more = library.hasNextPage && progress.hasNextPage && progress.nextOffset > offset
+            offset = progress.nextOffset
+        } while window.needsAnotherPage(nextOffset: offset, visibleCount: refreshed.count, hasMore: more)
+
+        guard !Task.isCancelled,
+              requestGeneration == generation,
+              !isInvalidated else {
+            return
+        }
+
+        elements = refreshed
+        nextOffset = offset
+        hasNextPage = more
     }
 
     @Function(\Action.Cases.getNextPage)
@@ -347,6 +410,8 @@ class PagingLibraryViewModel<Library: PagingLibrary>: ViewModel, Identifiable {
     }
 
     private func loadPage(replacing: Bool) async throws {
+        let interval = UXSignposts.poster.beginInterval("LibraryPage", id: UXSignposts.poster.makeSignpostID())
+        defer { UXSignposts.poster.endInterval("LibraryPage", interval) }
         let requestGeneration = generation
         var replacing = replacing
 
@@ -391,7 +456,6 @@ class PagingLibraryViewModel<Library: PagingLibrary>: ViewModel, Identifiable {
 
         core.cancel(action: \.getNextSearchPage)
         nextSearchOffset = 0
-        searchElements.removeAll()
 
         guard query.isNotEmpty,
               searchableLibrary != nil
@@ -451,7 +515,11 @@ class PagingLibraryViewModel<Library: PagingLibrary>: ViewModel, Identifiable {
             let progress = page.progress(returnedCount: response.count)
             nextSearchOffset = progress.nextOffset
             hasNextSearchPage = progress.hasNextPage
-            searchElements.append(contentsOf: items.filter { searchElements[id: $0.id] == nil })
+            if offset == 0 {
+                searchElements = items
+            } else {
+                searchElements.append(contentsOf: items.filter { searchElements[id: $0.id] == nil })
+            }
 
             guard searchElements.count == previousCount, hasNextSearchPage else { return }
         }

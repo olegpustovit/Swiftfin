@@ -6,7 +6,6 @@
 // Copyright (c) 2026 Jellyfin & Jellyfin Contributors
 //
 
-#if os(tvOS)
 import Defaults
 import SwiftUI
 
@@ -36,4 +35,3 @@ struct FocusedPosterCinematicBackgroundView: View {
         }
     }
 }
-#endif

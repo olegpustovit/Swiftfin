@@ -75,11 +75,6 @@ struct MediaSourceInfoView: PresentationView {
             .navigationBarCloseButton {
                 router.dismiss()
             }
-            #if os(iOS)
-            .topBarTrailing {
-                source.shareLink
-            }
-            #endif
     }
 
     @ContentBuilder

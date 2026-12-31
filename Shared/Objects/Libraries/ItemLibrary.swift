@@ -189,7 +189,7 @@ struct ItemLibrary: MediaLibrary, SearchablePagingLibrary, WithRandomElementLibr
         let request = Paths.getItems(parameters: parameters)
         let response = try await pageState.userSession.client.send(request)
 
-        return try pageState.items(from: response).filter { patch in
+        return try await pageState.items(from: response).filter { patch in
             guard let groupedFolders else { return true }
 
             return groupedFolders.contains(patch.value.id ?? "") &&
@@ -364,25 +364,12 @@ private struct ItemLibraryBody<Content: View>: View {
                     .User.libraryGrouping(id: viewModel.library.parent.pagingLibraryID, default: grouping)
                 ] = grouping
             }
-            #if os(tvOS)
-            .filterBar(
-                viewModel: filterViewModel,
-                types: filterTypes
-            )
-            #endif
             .letterPickerBar(filterViewModel: filterViewModel)
-            #if os(tvOS)
             .background(alignment: .top) {
                 if !router.isRootOfPath {
                     FocusedPosterCinematicBackgroundView()
                 }
             }
-            #else
-            .navigationBarFilterDrawer(
-                viewModel: filterViewModel,
-                types: filterTypes
-            )
-            #endif
     }
 
     private func rememberFilters(from filters: ItemFilterCollection) {

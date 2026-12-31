@@ -20,8 +20,8 @@ struct ItemRefreshView: View {
     @AppTheme
     private var theme
 
-    @ObservedObject
-    var viewModel: ItemEditorViewModel
+    @Bindable
+    var viewModel: ItemMaintenanceViewModel
 
     @State
     private var refreshType: MetadataRefreshType = .scan
@@ -55,26 +55,14 @@ struct ItemRefreshView: View {
         .navigationBarCloseButton {
             router.dismiss()
         }
-        .errorMessage($viewModel.error)
-        #if os(iOS)
-        .topBarTrailing {
-            Button(L10n.run, action: onRun)
-                .backport
-                .buttonStyle(.glassProminent)
-                .controlSize(.small)
-        }
-        #endif
+        .actionErrors(viewModel.core.errorPublisher)
     }
 
     @ContentBuilder
     private var contentView: some View {
         Form(systemImage: "arrow.clockwise") {
             Section {
-                #if os(iOS)
-                Picker(L10n.type, selection: $refreshType)
-                #else
                 ListRowMenu(L10n.type, selection: $refreshType)
-                #endif
             } header: {
                 Text(L10n.refreshMode)
             } footer: {

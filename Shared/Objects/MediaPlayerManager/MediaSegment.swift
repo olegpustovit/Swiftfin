@@ -34,12 +34,22 @@ struct MediaSegment: Identifiable, Hashable, Sendable {
     }
 
     func skipTarget(at position: Duration, duration: Duration?) -> Duration? {
-        guard type == .intro || type == .outro else { return nil }
+        guard skipTitle != nil else { return nil }
 
         let target = duration.map { min(end, $0) } ?? end
         guard position >= start, position < target else { return nil }
 
         return target
+    }
+
+    /// The overlay button title for segments the player offers to skip.
+    var skipTitle: String? {
+        switch type {
+        case .intro: L10n.skipIntro
+        case .recap: L10n.skipRecap
+        case .outro: L10n.skipCredits
+        default: nil
+        }
     }
 
     static func segments(from values: [MediaSegmentDto], itemID: String) -> [MediaSegment] {

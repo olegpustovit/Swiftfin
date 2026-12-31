@@ -72,13 +72,7 @@ struct LocalUserAuthenticationModifier: ViewModifier {
     }
 
     private func handleDeviceAuthentication(reason: String?) async throws {
-        #if os(iOS)
-        let context = LAContext()
-        try context.canEvaluatePolicy(.deviceOwnerAuthentication)
-        try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason ?? "")
-        #else
         throw ErrorMessage(L10n.deviceAuthFailed)
-        #endif
     }
 
     private func handleAuthentication(

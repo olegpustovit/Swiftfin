@@ -41,17 +41,26 @@ struct TabItem: Displayable, @MainActor Identifiable, @MainActor Hashable {
 
 extension TabItem {
 
+    static func userLibrary(_ library: BaseItemDto) -> TabItem {
+        TabItem(id: "tab.library.\(library.id ?? library.displayTitle)", title: library.displayTitle, systemImage: library.systemImage) {
+            PagingLibraryView(library: ItemLibrary(parent: library))
+        }
+    }
+
+    static func curated(_ kind: BaseItemKind) -> TabItem {
+        let provider = CuratedContentGroupProvider(itemType: kind)
+        return TabItem(id: provider.id, title: provider.displayTitle, systemImage: kind == .movie ? "film" : "tv") {
+            ContentGroupView(provider: provider)
+        }
+    }
+
     static var adminDashboard: TabItem {
         TabItem(
             id: "admin-dashboard",
             title: L10n.dashboard,
             systemImage: "server.rack"
         ) {
-            #if os(iOS)
-            AdminDashboardView()
-            #else
             EmptyView()
-            #endif
         }
     }
 
@@ -81,12 +90,13 @@ extension TabItem {
     }
 
     static func library(
+        id: String,
         title: String,
         systemName: String,
         filters: ItemFilterCollection
     ) -> TabItem {
         TabItem(
-            id: "library-\(UUID().uuidString)",
+            id: id,
             title: title,
             systemImage: systemName
         ) {
@@ -112,6 +122,18 @@ extension TabItem {
                 .if(ViewLayout.platformDefault.isLarge) { view in
                     view.toolbar(.hidden, for: .navigationBar)
                 }
+        }
+    }
+
+    /// All libraries as large cards, replacing the per-library sidebar entries.
+    static var libraries: TabItem {
+        TabItem(
+            id: "libraries",
+            title: L10n.library,
+            systemImage: "square.stack.fill"
+        ) {
+            PagingLibraryView(library: UserViewLibrary())
+                .toolbar(.hidden, for: .navigationBar)
         }
     }
 

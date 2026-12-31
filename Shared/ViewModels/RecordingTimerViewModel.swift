@@ -8,9 +8,11 @@
 
 import Foundation
 import JellyfinAPI
+import Observation
 
 @MainActor
-@Stateful
+@StatefulObservable
+@Observable
 final class RecordingTimerViewModel: ViewModel {
 
     @CasePathable
@@ -49,11 +51,10 @@ final class RecordingTimerViewModel: ViewModel {
         case initial
     }
 
-    @Published
     private(set) var program: BaseItemDto?
-    @Published
+
     private(set) var recordingTimer: TimerInfoDto?
-    @Published
+
     private(set) var seriesRecordingTimer: SeriesTimerInfoDto?
 
     private let item: BaseItemDto

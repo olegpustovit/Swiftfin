@@ -46,9 +46,16 @@ extension ItemView {
                             }
                             .buttonStyle(.plain)
                         } largeView: {
-                            Text(itemOverview)
-                                .font(.footnote)
-                                .lineLimit(3)
+                            VStack(alignment: .leading, spacing: 12) {
+                                Text(itemOverview)
+                                    .font(.footnote)
+                                    .lineLimit(3)
+                                Button(L10n.more.uppercased()) {
+                                    router.route(to: .itemOverview(item: item))
+                                }
+                                .font(.caption.bold())
+                                .buttonBorderShape(.capsule)
+                            }
                         }
                     }
                 }

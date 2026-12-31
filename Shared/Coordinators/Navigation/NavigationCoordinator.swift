@@ -6,10 +6,13 @@
 // Copyright (c) 2026 Jellyfin & Jellyfin Contributors
 //
 
+import Logging
+import Observation
 import SwiftUI
 
 @MainActor
-final class NavigationCoordinator: ObservableObject {
+@Observable
+final class NavigationCoordinator {
 
     struct PresentedRoute: Identifiable {
 
@@ -21,37 +24,22 @@ final class NavigationCoordinator: ObservableObject {
         }
     }
 
-    @Published
     var path: [NavigationRoute] = []
 
-    @Published
     var presentedSheet: PresentedRoute?
-    @Published
+
     var presentedFullScreen: PresentedRoute?
 
     func push(
         _ route: NavigationRoute
     ) {
-        #if os(tvOS)
+        UXSignposts.poster.emitEvent("NavigationSelected")
+        Logger.swiftfin().info("Presenting route: \(route.id)")
         if let presentedCoordinator = presentedFullScreen?.coordinator ?? presentedSheet?.coordinator {
             presentedCoordinator.push(route)
             return
         }
 
-        switch route.transitionStyle {
-        case .push, .sheet:
-            presentedSheet = .init(
-                route: route,
-                coordinator: .init()
-            )
-
-        case .fullscreen:
-            presentedFullScreen = .init(
-                route: route,
-                coordinator: .init()
-            )
-        }
-        #else
         switch route.transitionStyle {
         case .push:
             path.append(route)
@@ -63,13 +51,10 @@ final class NavigationCoordinator: ObservableObject {
             )
 
         case .fullscreen:
-            withAnimation {
-                presentedFullScreen = .init(
-                    route: route,
-                    coordinator: .init()
-                )
-            }
+            presentedFullScreen = .init(
+                route: route,
+                coordinator: .init()
+            )
         }
-        #endif
     }
 }

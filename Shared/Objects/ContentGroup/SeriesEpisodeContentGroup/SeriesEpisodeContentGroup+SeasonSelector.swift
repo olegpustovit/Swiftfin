@@ -67,7 +67,7 @@ extension SeriesEpisodeContentGroup {
                     selection: selection,
                     focus: $focusedSeason
                 ) { season in
-                    openEpisodes(for: season)
+                    selection = season.id
                 }
                 .controlSize(.large)
                 .edgePadding(.horizontal)

@@ -58,6 +58,15 @@ extension UserSession {
         // Seed the active account before views or socket messages access it.
         _ = currentUser
 
+        Notifications[.applicationWillEnterForeground]
+            .publisher
+            .merge(with: Notifications[.sceneWillEnterForeground].publisher)
+            .sink { [weak self] _ in
+                self?.items.libraryDidChange()
+                TopShelfBridge.update(session: self)
+            }
+            .store(in: &userChanges)
+
         userLibraryChanges
             .sink { [weak self] in
                 self?.items.libraryDidChange()

@@ -23,23 +23,6 @@ extension VideoPlayer.UIContainerViewController {
         @FocusState
         private var focusedElement: String?
 
-        #if os(iOS)
-        @ContentBuilder
-        private func closeButton(size: CGFloat) -> some View {
-            Button {
-                viewState.selectedSupplementID = nil
-                UIDevice.impact(.light)
-            } label: {
-                Label(L10n.close, systemImage: "chevron.down")
-                    .contentShape(.circle)
-            }
-            .frame(width: size, height: size)
-            .modifier(
-                VideoPlayer.PlaybackControls.OverlayBarButtonStyleModifier()
-            )
-        }
-        #endif
-
         private var defaultTabFocus: String? {
             viewState.selectedSupplementID ?? viewState.supplements.first?.id
         }
@@ -62,14 +45,8 @@ extension VideoPlayer.UIContainerViewController {
                     .coordinatedFocus(ViewState.Focus.supplementContent(supplement.id))
             }
             .environment(viewState)
-            .environmentObject(viewState.focusCoordinator)
+            .environment(viewState.focusCoordinator)
             .environment(mediaSession)
-            #if os(iOS)
-            .background {
-                GestureView()
-                    .environment(\.panGestureDirection, .vertical)
-            }
-            #endif
         }
 
         @ContentBuilder
@@ -79,14 +56,8 @@ extension VideoPlayer.UIContainerViewController {
                 Button("Hidden") {}
                     .frame(maxWidth: .infinity)
                     .disabled(true)
-            } content: { (size: CGSize) in
+            } content: { (_: CGSize) in
                 HStack(spacing: viewLayout.supplementButtonSpacing) {
-                    #if os(iOS)
-                    if viewState.isPresentingFullScreenSupplement {
-                        closeButton(size: size.height)
-                    }
-                    #endif
-
                     SelectionTrack(
                         viewState.supplements,
                         id: \.id,
@@ -106,26 +77,21 @@ extension VideoPlayer.UIContainerViewController {
                 }
                 .scrollIfLargerThanContainer(axes: .horizontal, alignment: .leading)
             }
-            #if os(tvOS)
             .edgePadding(.horizontal)
-                // Menu dismissal can restore a tab before the content finishes appearing.
-                // Keep tabs out of the focus engine until the requested control receives focus.
-                .disabled(viewState.isSupplementFocusPending)
-                .defaultFocus(
-                    $focusedElement,
-                    defaultTabFocus,
-                    priority: .userInitiated
-                )
-                .focusSection()
-                .onMoveCommand { direction in
-                    if direction == .up, viewState.isPresentingSupplement {
-                        viewState.selectedSupplementID = nil
-                    }
+            // Menu dismissal can restore a tab before the content finishes appearing.
+            // Keep tabs out of the focus engine until the requested control receives focus.
+            .disabled(viewState.isSupplementFocusPending)
+            .defaultFocus(
+                $focusedElement,
+                defaultTabFocus,
+                priority: .userInitiated
+            )
+            .focusSection()
+            .onMoveCommand { direction in
+                if direction == .up, viewState.isPresentingSupplement {
+                    viewState.selectedSupplementID = nil
                 }
-            #else
-                .padding(.leading, max(viewState.supplementInsets.leading, viewLayout.edgePadding))
-                .padding(.trailing, max(viewState.supplementInsets.trailing, viewLayout.edgePadding))
-            #endif
+            }
             .padding(.bottom, viewLayout.isLarge ? 0 : 8)
             .buttonStyle(.capsule)
             .controlSize(.large)
@@ -135,14 +101,6 @@ extension VideoPlayer.UIContainerViewController {
         @ContentBuilder
         var body: some View {
             ZStack {
-                #if os(iOS)
-                GestureView()
-                    .environment(
-                        \.panGestureDirection,
-                        viewState.supplements.isEmpty ? [] : (viewState.presentationControllerShouldDismiss ? .up : .vertical)
-                    )
-                #endif
-
                 VStack(alignment: .leading, spacing: 0) {
                     tabButtons
 
@@ -156,14 +114,12 @@ extension VideoPlayer.UIContainerViewController {
                         supplementContainer(for: supplement)
                             .eraseToAnyView()
                     }
-                    #if os(tvOS)
                     .onSelectionPresented { id in
-                            viewState.focusSupplementIfNeeded(id)
-                        }
-                        .onFocusExit(.up, perform: viewState.singleSupplement == nil ? nil : {
-                            viewState.selectedSupplementID = nil
-                        })
-                    #endif
+                        viewState.focusSupplementIfNeeded(id)
+                    }
+                    .onFocusExit(.up, perform: viewState.singleSupplement == nil ? nil : {
+                        viewState.selectedSupplementID = nil
+                    })
                     .isVisible(viewState.isPresentingSupplement)
                     .enabled(viewState.isPresentingSupplement)
                     .animation(.linear(duration: 0.25), value: viewState.selectedSupplementID)
@@ -176,7 +132,6 @@ extension VideoPlayer.UIContainerViewController {
                 .animation(.bouncy(duration: 0.25, extraBounce: 0.1), value: viewState.supplements.map(\.id))
             }
             .withViewContext(.isOverComplexContent)
-            #if os(tvOS)
             .task(id: focusedSupplementID) {
                 let previousSelection = viewState.selectedSupplementID
                 guard !viewState.isSupplementFocusPending,
@@ -200,35 +155,6 @@ extension VideoPlayer.UIContainerViewController {
 
                 viewState.selectedSupplementID = id
             }
-            #endif
-            #if os(iOS)
-            .environment(
-                \.panAction,
-                .init(
-                    action: {
-                        viewState.containerView?.handlePanGesture(
-                            translation: $0,
-                            velocity: $1,
-                            location: $2,
-                            unitPoint: $3,
-                            state: $4
-                        )
-                    }
-                )
-            )
-            .environment(
-                \.tapGestureAction,
-                .init(
-                    action: {
-                        viewState.containerView?.handleTapGesture(
-                            location: $0,
-                            unitPoint: $1,
-                            count: $2
-                        )
-                    }
-                )
-            )
-            #endif
         }
     }
 }

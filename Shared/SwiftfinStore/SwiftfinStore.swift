@@ -121,10 +121,8 @@ extension SwiftfinStore {
 
             // Manually migrate SQL to Defaults, knowingly
             // only keeping these values
-            #if os(tvOS)
             StoredValues[.Server.servers] = legacyStates.servers
             StoredValues[.User.users] = legacyStates.users
-            #endif
         }
     }
 

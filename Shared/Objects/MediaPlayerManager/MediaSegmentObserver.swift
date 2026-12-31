@@ -99,3 +99,30 @@ final class MediaSegmentObserver: MediaSessionObserver, VideoPlayerOverlayAction
         }]
     }
 }
+
+#if DEBUG
+extension MediaSegmentObserver {
+
+    /// UI tests: `JF_MEDIA_SEGMENTS="Recap:5-30,Outro:160-179"` (seconds) replaces the
+    /// server's segments for every played item, since the test server has no segment provider.
+    static var fixtureLoader: Loader? {
+        guard let spec = ProcessInfo.processInfo.environment["JF_MEDIA_SEGMENTS"] else { return nil }
+
+        return { itemID, _ in
+            spec.split(separator: ",").enumerated().compactMap { offset, entry in
+                let parts = entry.split(separator: ":")
+                let bounds = parts.last?.split(separator: "-").compactMap { Int($0) } ?? []
+                guard parts.count == 2, bounds.count == 2, let type = MediaSegmentType(rawValue: String(parts[0])) else { return nil }
+
+                return MediaSegmentDto(
+                    endTicks: bounds[1] * 10_000_000,
+                    id: "fixture-\(offset)",
+                    itemID: itemID,
+                    startTicks: bounds[0] * 10_000_000,
+                    type: type
+                )
+            }
+        }
+    }
+}
+#endif

@@ -26,19 +26,13 @@ struct LetterPickerBarModifier: ViewModifier {
            !viewModel.staticFilters.containsFilters(ofType: .letter) {
             content
                 .focusSection()
-                #if os(tvOS)
                 .ignoresSafeArea(.all, edges: edge == .leading ? .trailing : .leading)
-                #endif
                 .safeAreaInset(edge: edge, alignment: .center, spacing: 0) {
                     LetterPickerBar(viewModel: viewModel)
-                        #if os(tvOS)
-                            .coordinatedFocus(.secondary)
-                        #endif
+                        .coordinatedFocus(.secondary)
                         .padding(edge.asEdgeSet, viewLayout.itemSpacing)
                 }
-                #if os(tvOS)
                 .ignoresSafeArea(.all, edges: edge.asEdgeSet)
-                #endif
                 .overlayPreferenceValue(LetterPickerActiveLetterKey.self) { letter in
                     ZStack {
                         if let letter {
@@ -49,9 +43,7 @@ struct LetterPickerBarModifier: ViewModifier {
                 }
         } else {
             content
-                #if os(tvOS)
-                    .ignoresSafeArea(.all, edges: .horizontal)
-                #endif
+                .ignoresSafeArea(.all, edges: .horizontal)
         }
     }
 }

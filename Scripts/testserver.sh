@@ -6,6 +6,7 @@
 #
 #   Scripts/testserver.sh setup    # download Jellyfin, generate test media, configure users and libraries
 #   Scripts/testserver.sh start    # start in the background (http://localhost:8096)
+#   Scripts/testserver.sh prepare-tests # allow resume points on short fixtures
 #   Scripts/testserver.sh stop
 #   Scripts/testserver.sh status
 #   Scripts/testserver.sh reset    # delete .testserver/ entirely
@@ -283,6 +284,24 @@ api() {
 
 urlencode() { python3 -I -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$1"; }
 
+prepare_tests() {
+    is_running && [[ -s "$DIR/token.txt" ]] || die "local test server is not configured, run: $0 setup"
+
+    # The generated movies and episodes are shorter than Jellyfin's default five-minute minimum.
+    local config updated
+    config="$(api GET /System/Configuration)"
+    updated="$(python3 -I -c '
+import json, sys
+config = json.load(sys.stdin)
+if config.get("MinResumeDurationSeconds") != 0:
+    config["MinResumeDurationSeconds"] = 0
+    print(json.dumps(config))
+' <<<"$config")"
+    if [[ -n "$updated" ]]; then
+        api POST /System/Configuration "$updated" >/dev/null
+    fi
+}
+
 configure() {
     local wizard
     wizard="$(curl -fsS --retry 30 --retry-connrefused --retry-all-errors --retry-delay 1 "$URL/System/Info/Public" | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("StartupWizardCompleted", False))')"
@@ -361,6 +380,7 @@ setup() {
 case "${1:-}" in
     setup) setup ;;
     start) start ;;
+    prepare-tests) prepare_tests ;;
     stop) stop ;;
     status) status ;;
     configure) configure ;;

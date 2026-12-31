@@ -51,30 +51,17 @@ extension SelectUserView {
             }
             .foregroundStyle(.primary, .secondary)
             .buttonBorderShape(.circle)
-            #if os(tvOS)
             .buttonStyle(.borderless)
             .coordinatedFocus(Focus.focusedUserButton.rawValue)
-            #endif
         }
 
         @ContentBuilder
         var body: some View {
             GeometryReader { geometry in
-                #if os(iOS)
-                ScrollView {
-                    addUserButton
-                        .frame(maxWidth: viewLayout.userGridColumns.itemWidth(for: geometry.size.width))
-                        .edgePadding(.vertical)
-                        .frame(maxWidth: .infinity)
-                }
-                .defaultScrollAnchor(.center, for: .alignment)
-                .scrollBounceBehavior(.basedOnSize)
-                #else
                 addUserButton
                     .frame(maxWidth: viewLayout.userGridColumns.itemWidth(for: geometry.size.width))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .focusSection()
-                #endif
             }
             .edgePadding(.horizontal)
         }

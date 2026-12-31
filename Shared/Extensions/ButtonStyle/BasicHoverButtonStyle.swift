@@ -8,7 +8,6 @@
 
 import SwiftUI
 
-#if os(tvOS)
 struct BasicHoverButtonStyle: ButtonStyle {
 
     @ContentBuilder
@@ -17,6 +16,3 @@ struct BasicHoverButtonStyle: ButtonStyle {
             .hoverEffect(.lift)
     }
 }
-#else
-typealias BasicHoverButtonStyle = BorderlessButtonStyle
-#endif

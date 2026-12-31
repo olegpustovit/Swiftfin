@@ -22,7 +22,7 @@ struct OverlayToastModifier: ViewModifier {
     @AdaptiveLayout
     private var viewLayout
 
-    @StateObject
+    @LazyState
     private var toastProxy: ToastProxy
 
     private var topPadding: CGFloat {
@@ -30,23 +30,23 @@ struct OverlayToastModifier: ViewModifier {
     }
 
     init() {
-        self._toastProxy = StateObject(wrappedValue: .init())
+        self._toastProxy = LazyState(wrappedValue: .init())
     }
 
     init(proxy: ToastProxy) {
-        self._toastProxy = StateObject(wrappedValue: proxy)
+        self._toastProxy = LazyState(wrappedValue: proxy)
     }
 
     @ContentBuilder
     func body(content: Content) -> some View {
         ZStack(alignment: .top) {
             content
-                .environmentObject(toastProxy)
+                .environment(toastProxy)
 
             if toastProxy.isPresenting {
                 VStack {
                     OverlayToastContent()
-                        .environmentObject(toastProxy)
+                        .environment(toastProxy)
                         .padding(.top, topPadding)
                         .transition(.offset(y: -20).combined(with: .opacity))
 
@@ -63,21 +63,12 @@ struct OverlayToastContent: View {
     @AdaptiveLayout
     private var viewLayout
 
-    @EnvironmentObject
-    private var proxy: ToastProxy
+    @Environment(ToastProxy.self)
+    private var proxy
 
     @ContentBuilder
     var body: some View {
-        #if os(tvOS)
         content
-        #else
-        Button {
-            proxy.dismiss()
-        } label: {
-            content
-        }
-        .buttonStyle(ToastButtonStyle())
-        #endif
     }
 
     @ContentBuilder

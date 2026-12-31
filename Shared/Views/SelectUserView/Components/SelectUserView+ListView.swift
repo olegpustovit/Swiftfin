@@ -89,35 +89,17 @@ extension SelectUserView {
                         }
                     }
                     .isSelected(selectedUsers.contains(item.user))
-                    #if os(tvOS)
                     .if(item.user.id == users.first?.user.id) { view in
                         view
                             .coordinatedFocus(Focus.focusedUserButton.rawValue)
                     }
-                    #elseif os(iOS)
-                    .swipeActions {
-                        if !isEditing {
-                            Button(
-                                L10n.delete,
-                                systemImage: "trash"
-                            ) {
-                                onDelete(item.user)
-                            }
-                            .tint(.red)
-                        }
-                    }
-                    #endif
                 }
                 .listRowBackground(Color.clear)
             }
             .listStyle(.plain)
-            #if os(iOS)
-            .scrollContentBackground(.hidden)
-            #else
             .edgePadding()
             .scrollClipDisabled()
             .focusSection()
-            #endif
         }
     }
 }

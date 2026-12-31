@@ -10,11 +10,11 @@ import SwiftUI
 
 struct OnFinalDisappearModifier: ViewModifier {
 
-    @StateObject
+    @LazyState
     private var observer: Observer
 
     init(action: @escaping () -> Void) {
-        _observer = StateObject(wrappedValue: Observer(action: action))
+        _observer = LazyState(wrappedValue: Observer(action: action))
     }
 
     @ContentBuilder
@@ -25,7 +25,7 @@ struct OnFinalDisappearModifier: ViewModifier {
             }
     }
 
-    private class Observer: ObservableObject {
+    private class Observer {
 
         private let action: () -> Void
 

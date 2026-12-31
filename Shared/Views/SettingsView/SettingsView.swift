@@ -13,18 +13,13 @@ import SwiftUI
 
 struct SettingsView: View {
 
-    #if os(iOS)
-    @Default
-    private var appearance: AppAppearance
-    #endif
-
     @Default
     private var accentColor: Color
 
     @AppTheme
     private var theme
 
-    @InjectedObject(\.userSessionManager)
+    @Injected(\.userSessionManager)
     private var userSessionManager: UserSessionManager
 
     @Router
@@ -32,9 +27,6 @@ struct SettingsView: View {
 
     init() {
         let userID = Container.shared.userSessionManager().currentSession?.user.id ?? "default"
-        #if os(iOS)
-        _appearance = Default(.userAppearance(userID: userID))
-        #endif
         _accentColor = Default(.userAccentColor(userID: userID))
     }
 
@@ -47,12 +39,6 @@ struct SettingsView: View {
             customizeSection
             diagnosticsSection
         }
-        #if os(iOS)
-        .navigationTitle(L10n.settings)
-            .navigationBarCloseButton {
-                router.dismiss()
-            }
-        #endif
     }
 
     // MARK: - Server Section
@@ -80,14 +66,6 @@ struct SettingsView: View {
                     }
                     .labelStyle(.sectionFooterWithImage(imageStyle: .orange))
                 }
-
-                #if os(iOS)
-                if userSession.userData.policy?.isAdministrator == true {
-                    ChevronButton(L10n.dashboard) {
-                        router.route(to: .adminDashboard)
-                    }
-                }
-                #endif
             }
         }
 
@@ -95,8 +73,7 @@ struct SettingsView: View {
             Button {
                 Task { @MainActor in
                     UIDevice.impact(.medium)
-                    await userSessionManager.signOut(reason: .explicit)
-                    router.dismiss()
+                    router.route(to: NavigationRoute(id: "profile-switcher", style: .sheet) { ProfileSwitcherView() })
                 }
             } label: {
                 Text(L10n.switchUser)
@@ -109,16 +86,10 @@ struct SettingsView: View {
             }
             .listRowInsets(.zero)
             .listRowBackground(Color.clear)
-            #if os(iOS)
-            .listRowSeparator(.hidden)
-            #endif
             .fontWeight(.semibold)
             .backport
             .buttonStyle(.glassProminent.shadow(false))
             .tint(theme.accentColor)
-            #if os(iOS)
-            .controlSize(.large)
-            #endif
         }
     }
 
@@ -127,10 +98,6 @@ struct SettingsView: View {
     @ContentBuilder
     private var customizeSection: some View {
         Section {
-            #if os(iOS)
-            Picker(L10n.appearance, selection: $appearance)
-            #endif
-
             ColorPicker(L10n.accentColor, selection: $accentColor, supportsOpacity: false)
 
             ChevronButton(L10n.advanced) {

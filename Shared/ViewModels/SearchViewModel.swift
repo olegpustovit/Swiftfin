@@ -8,6 +8,7 @@
 
 import Foundation
 import JellyfinAPI
+import Observation
 
 @Observable
 @StatefulObservable
@@ -107,7 +108,6 @@ final class SearchViewModel: ViewModel {
         guard filters.hasQueryableFilters, filters == filterViewModel.currentFilters else { return }
 
         let results = ContentGroupViewModel(provider: SearchContentGroupProvider(environment: .init(filters: filters)))
-        itemContentGroupViewModel = results
         await results.refresh()
 
         try Task.checkCancellation()
@@ -116,6 +116,8 @@ final class SearchViewModel: ViewModel {
         if results.state == .error, let error = results.error {
             throw error
         }
+
+        itemContentGroupViewModel = results
     }
 
     @Function(\Action.Cases.getSuggestions)

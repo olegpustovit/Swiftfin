@@ -7,6 +7,7 @@
 //
 
 import Combine
+import Observation
 import SwiftUI
 
 /// A property wrapper that publishes the current
@@ -14,7 +15,7 @@ import SwiftUI
 @propertyWrapper
 struct CurrentDate: DynamicProperty {
 
-    @ObservedObject
+    @LazyState
     private var observable: CurrentDataObserver
 
     var projectedValue: Binding<Date> {
@@ -26,7 +27,7 @@ struct CurrentDate: DynamicProperty {
     }
 
     init(interval: TimeInterval = 1) {
-        self.observable = .init(interval: interval)
+        self._observable = LazyState(wrappedValue: CurrentDataObserver(interval: interval))
     }
 
     mutating func update() {
@@ -36,15 +37,15 @@ struct CurrentDate: DynamicProperty {
 
 extension CurrentDate {
 
-    class CurrentDataObserver: ObservableObject {
+    @Observable
+    class CurrentDataObserver {
 
-        @Published
         var currentDate: Date = .now
 
         private var publisher: AnyCancellable?
 
         init(interval: TimeInterval) {
-            publisher = Timer.publish(every: 1, on: .main, in: .common)
+            publisher = Timer.publish(every: interval, on: .main, in: .common)
                 .autoconnect()
                 .sink { [weak self] _ in
                     if let self {

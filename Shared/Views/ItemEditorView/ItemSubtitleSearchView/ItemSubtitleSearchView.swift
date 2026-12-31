@@ -56,20 +56,6 @@ struct ItemSubtitleSearchView: View {
             if viewModel.background.states.isNotEmpty {
                 ProgressView()
             }
-
-            #if os(iOS)
-            if #available(iOS 26, *) {
-                Button(L10n.save, role: .confirm, action: save)
-                    .disabled(selectedSubtitles.isEmpty)
-            } else {
-                Button(L10n.save, action: save)
-                    .foregroundStyle(theme.accentColor.overlayColor, theme.accentColor)
-                    .disabled(selectedSubtitles.isEmpty)
-                    .backport
-                    .buttonStyle(.glassProminent)
-                    .controlSize(.small)
-            }
-            #endif
         }
     }
 

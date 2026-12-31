@@ -6,10 +6,12 @@
 // Copyright (c) 2026 Jellyfin & Jellyfin Contributors
 //
 
+import Observation
 import SwiftUI
 
 @MainActor
-final class TabCoordinator: ObservableObject {
+@Observable
+final class TabCoordinator {
 
     struct SelectedEvent {
 
@@ -23,8 +25,7 @@ final class TabCoordinator: ObservableObject {
         publisher: TabItemSelectedPublisher
     )
 
-    @Published
-    var selectedTabID: String! = nil {
+    var selectedTabID: String! {
         didSet {
             guard let tab = tabs.first(property: \.item.id, equalTo: selectedTabID) else { return }
 
@@ -37,7 +38,20 @@ final class TabCoordinator: ObservableObject {
         }
     }
 
-    let tabs: [TabData]
+    private(set) var tabs: [TabData]
+
+    func replaceTabs(_ items: [TabItem], preservingStacks: Bool = true) {
+        let existing = Dictionary(uniqueKeysWithValues: tabs.map { ($0.item.id, $0) })
+        tabs = items.map { item in
+            if preservingStacks, let previous = existing[item.id] {
+                return (item, previous.coordinator, previous.publisher)
+            }
+            return (item, NavigationCoordinator(), TabItemSelectedPublisher())
+        }
+        if !tabs.contains(where: { $0.item.id == selectedTabID }) {
+            selectedTabID = tabs.first?.item.id
+        }
+    }
 
     init(@ArrayBuilder<TabItem> tabs: () -> [TabItem]) {
         let tabs = tabs()
@@ -47,8 +61,19 @@ final class TabCoordinator: ObservableObject {
         self.selectedTabID = tabs.first?.id
     }
 
-    func route(to route: NavigationRoute) async {
-        guard let tab = tabs.first(where: { $0.item.id == selectedTabID }) else { return }
+    func route(to route: NavigationRoute, reset: Bool = false) async {
+        guard !Task.isCancelled, let tab = tabs.first(where: { $0.item.id == "default-content-group-provider" }) else { return }
+
+        selectedTabID = tab.item.id
+
+        if reset {
+            tab.coordinator.path = []
+            tab.coordinator.presentedSheet = nil
+            tab.coordinator.presentedFullScreen = nil
+            await Task.yield()
+        }
+
+        guard !Task.isCancelled else { return }
 
         tab.coordinator.push(route)
     }

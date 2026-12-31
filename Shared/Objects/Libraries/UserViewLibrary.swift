@@ -6,6 +6,7 @@
 // Copyright (c) 2026 Jellyfin & Jellyfin Contributors
 //
 
+import CollectionVGrid
 import Defaults
 import FactoryKit
 import JellyfinAPI
@@ -20,7 +21,7 @@ struct UserViewLibrary: PagingLibrary {
 
     let hasNextPage: Bool = false
     let parent: TitledLibraryParent = .init(
-        displayTitle: L10n.media,
+        displayTitle: L10n.library,
         id: "user-views"
     )
 
@@ -43,11 +44,16 @@ struct UserViewLibrary: PagingLibrary {
         let excludedLibraryIDs = try await currentUser.value?.configuration?.myMediaExcludes ?? []
         let response = try await userViews
 
-        return try pageState.items(from: response)
+        // The Library tab follows the app-owned order and visibility from Settings > Customize > Libraries.
+        let preferences = SidebarPreferences(data: UserDefaults.standard.data(forKey: "shell.libraryCustomization") ?? Data())
+        let patches = try await pageState.items(from: response)
             .filter { patch in
                 CollectionType.supportedCases.contains(patch.value.collectionType ?? .folders) &&
                     !excludedLibraryIDs.contains(patch.value.id ?? "")
             }
+        let byID = Dictionary(patches.map { ($0.value.id ?? "", $0) }, uniquingKeysWith: { first, _ in first })
+
+        return preferences.applying(to: patches.map(\.value)).compactMap { byID[$0.id ?? ""] }
     }
 
     func materialize(_ page: [ItemPatch], pageState: LibraryPageState) throws -> [UserViewLibraryElement] {
@@ -66,8 +72,18 @@ enum UserViewLibraryElement: Displayable, Hashable, Identifiable, LibraryElement
     case favorites
     case userView(ItemEntry)
 
+    /// Libraries are a short list of large landscape cards; there is no layout to choose.
     static var supportedLibraryStyleOptions: LibraryStyleOptions {
-        BaseItemKind.libraryStyleOptions(for: [.userView])
+        .init(displayTypes: [.grid], posterDisplayTypes: [.landscape], fallbackPosterDisplayType: .landscape)
+    }
+
+    static func layout(
+        for libraryStyle: LibraryStyle,
+        options: LibraryStyleOptions,
+        insets: EdgeInsets,
+        viewLayout: ViewLayout
+    ) -> CollectionVGridLayout {
+        .columns(3, insets: insets, itemSpacing: 48, lineSpacing: 56)
     }
 
     var displayTitle: String {
@@ -228,8 +244,8 @@ private struct UserViewLibraryGridElement: View {
     @ContentBuilder
     private var titleLabel: some View {
         Text(element.displayTitle)
-            .font(.title2)
-            .fontWeight(.semibold)
+            .font(.title)
+            .fontWeight(.bold)
             .lineLimit(1)
             .multilineTextAlignment(.center)
             .frame(alignment: .center)
@@ -289,9 +305,6 @@ private struct UserViewLibraryListElement: View {
         } action: {
             element.libraryDidSelectElement(router: router, in: namespace)
         }
-        #if !os(tvOS)
-        .matchedTransitionSource(id: "item", in: namespace)
-        #endif
         .onFirstAppear(perform: setImageSources)
         .onChange(of: useRandomImage) {
             setImageSources()

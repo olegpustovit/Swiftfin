@@ -12,60 +12,28 @@ internal enum L10n {
   internal static let absolute = L10n.tr("Localizable", "absolute", fallback: "Absolute")
   /// Accent color
   internal static let accentColor = L10n.tr("Localizable", "accentColor", fallback: "Accent color")
-  /// Access
-  internal static let access = L10n.tr("Localizable", "access", fallback: "Access")
-  /// The end time must come after the start time.
-  internal static let accessScheduleInvalidTime = L10n.tr("Localizable", "accessScheduleInvalidTime", fallback: "The end time must come after the start time.")
-  /// Access schedules
-  internal static let accessSchedules = L10n.tr("Localizable", "accessSchedules", fallback: "Access schedules")
-  /// Define the allowed hours for usage and restrict access outside those times.
-  internal static let accessSchedulesDescription = L10n.tr("Localizable", "accessSchedulesDescription", fallback: "Define the allowed hours for usage and restrict access outside those times.")
-  /// User will have access to no media unless it contains at least one allowed tag.
-  internal static let accessTagAllowDescription = L10n.tr("Localizable", "accessTagAllowDescription", fallback: "User will have access to no media unless it contains at least one allowed tag.")
-  /// User will have access to all media except when it contains any blocked tag.
-  internal static let accessTagBlockDescription = L10n.tr("Localizable", "accessTagBlockDescription", fallback: "User will have access to all media except when it contains any blocked tag.")
-  /// Access tags
-  internal static let accessTags = L10n.tr("Localizable", "accessTags", fallback: "Access tags")
-  /// Use tags to grant or restrict this user's access to media.
-  internal static let accessTagsDescription = L10n.tr("Localizable", "accessTagsDescription", fallback: "Use tags to grant or restrict this user\'s access to media.")
   /// Active
   internal static let active = L10n.tr("Localizable", "active", fallback: "Active")
   /// Activity
   internal static let activity = L10n.tr("Localizable", "activity", fallback: "Activity")
-  /// Activity log
-  internal static let activityLog = L10n.tr("Localizable", "activityLog", fallback: "Activity log")
   /// Actor
   internal static let actor = L10n.tr("Localizable", "actor", fallback: "Actor")
   /// Add
   internal static let add = L10n.tr("Localizable", "add", fallback: "Add")
-  /// Add access schedule
-  internal static let addAccessSchedule = L10n.tr("Localizable", "addAccessSchedule", fallback: "Add access schedule")
-  /// Add access tag
-  internal static let addAccessTag = L10n.tr("Localizable", "addAccessTag", fallback: "Add access tag")
   /// Additional parts
   internal static let additionalParts = L10n.tr("Localizable", "additionalParts", fallback: "Additional parts")
   /// Additional security access for users signed in to this device. This does not change any Jellyfin server user settings.
   internal static let additionalSecurityAccessDescription = L10n.tr("Localizable", "additionalSecurityAccessDescription", fallback: "Additional security access for users signed in to this device. This does not change any Jellyfin server user settings.")
-  /// Add repository
-  internal static let addRepository = L10n.tr("Localizable", "addRepository", fallback: "Add repository")
   /// Add server
   internal static let addServer = L10n.tr("Localizable", "addServer", fallback: "Add server")
   /// Add to favorites
   internal static let addToFavorites = L10n.tr("Localizable", "addToFavorites", fallback: "Add to favorites")
-  /// Add trigger
-  internal static let addTrigger = L10n.tr("Localizable", "addTrigger", fallback: "Add trigger")
   /// Add user
   internal static let addUser = L10n.tr("Localizable", "addUser", fallback: "Add user")
   /// Administration
   internal static let administration = L10n.tr("Localizable", "administration", fallback: "Administration")
-  /// Administrator
-  internal static let administrator = L10n.tr("Localizable", "administrator", fallback: "Administrator")
   /// Advanced
   internal static let advanced = L10n.tr("Localizable", "advanced", fallback: "Advanced")
-  /// Age %@
-  internal static func agesGroup(_ p1: Any) -> String {
-    return L10n.tr("Localizable", "agesGroup", String(describing: p1), fallback: "Age %@")
-  }
   /// Aggregate folder
   internal static let aggregateFolder = L10n.tr("Localizable", "aggregateFolder", fallback: "Aggregate folder")
   /// Aggregate folders
@@ -88,24 +56,12 @@ internal enum L10n {
   internal static let albums = L10n.tr("Localizable", "albums", fallback: "Albums")
   /// All
   internal static let all = L10n.tr("Localizable", "all", fallback: "All")
-  /// All audiences
-  internal static let allAudiences = L10n.tr("Localizable", "allAudiences", fallback: "All audiences")
   /// All channels
   internal static let allChannels = L10n.tr("Localizable", "allChannels", fallback: "All channels")
-  /// View all past and present devices that have connected.
-  internal static let allDevicesDescription = L10n.tr("Localizable", "allDevicesDescription", fallback: "View all past and present devices that have connected.")
   /// All episodes
   internal static let allEpisodes = L10n.tr("Localizable", "allEpisodes", fallback: "All episodes")
-  /// All languages
-  internal static let allLanguages = L10n.tr("Localizable", "allLanguages", fallback: "All languages")
-  /// Allow
-  internal static let allow = L10n.tr("Localizable", "allow", fallback: "Allow")
-  /// Allowed
-  internal static let allowed = L10n.tr("Localizable", "allowed", fallback: "Allowed")
   /// All servers
   internal static let allServers = L10n.tr("Localizable", "allServers", fallback: "All servers")
-  /// View and manage all registered users on the server, including their permissions and activity status.
-  internal static let allUsersDescription = L10n.tr("Localizable", "allUsersDescription", fallback: "View and manage all registered users on the server, including their permissions and activity status.")
   /// Alternate
   internal static let alternate = L10n.tr("Localizable", "alternate", fallback: "Alternate")
   /// Alternate DVD
@@ -124,18 +80,8 @@ internal enum L10n {
   internal static let anytime = L10n.tr("Localizable", "anytime", fallback: "Anytime")
   /// Any Wi-Fi Network
   internal static let anyWifiNetwork = L10n.tr("Localizable", "anyWifiNetwork", fallback: "Any Wi-Fi Network")
-  /// API keys
-  internal static let apiKeys = L10n.tr("Localizable", "apiKeys", fallback: "API keys")
-  /// API Keys
-  internal static let apiKeysCapitalized = L10n.tr("Localizable", "apiKeysCapitalized", fallback: "API Keys")
-  /// External applications require an API key to communicate with your server.
-  internal static let apiKeysDescription = L10n.tr("Localizable", "apiKeysDescription", fallback: "External applications require an API key to communicate with your server.")
-  /// Appearance
-  internal static let appearance = L10n.tr("Localizable", "appearance", fallback: "Appearance")
   /// App icon
   internal static let appIcon = L10n.tr("Localizable", "appIcon", fallback: "App icon")
-  /// Application name
-  internal static let applicationName = L10n.tr("Localizable", "applicationName", fallback: "Application name")
   /// Arranger
   internal static let arranger = L10n.tr("Localizable", "arranger", fallback: "Arranger")
   /// Art
@@ -182,14 +128,10 @@ internal enum L10n {
   internal static let audioSampleRate = L10n.tr("Localizable", "audioSampleRate", fallback: "Audio sample rate")
   /// The audio sample rate is not supported
   internal static let audioSampleRateNotSupported = L10n.tr("Localizable", "audioSampleRateNotSupported", fallback: "The audio sample rate is not supported")
-  /// Audio transcoding
-  internal static let audioTranscoding = L10n.tr("Localizable", "audioTranscoding", fallback: "Audio transcoding")
   /// Authentication
   internal static let authentication = L10n.tr("Localizable", "authentication", fallback: "Authentication")
   /// Author
   internal static let author = L10n.tr("Localizable", "author", fallback: "Author")
-  /// Authorize
-  internal static let authorize = L10n.tr("Localizable", "authorize", fallback: "Authorize")
   /// Auto
   internal static let auto = L10n.tr("Localizable", "auto", fallback: "Auto")
   /// Optimizes playback using default settings for most devices. Some formats may require server transcoding for non-compatible media types.
@@ -210,12 +152,6 @@ internal enum L10n {
   internal static let backdrop = L10n.tr("Localizable", "backdrop", fallback: "Backdrop")
   /// A wide background image displayed behind the item details on its media page. Multiple backdrops can be added and will cycle or be selected randomly.
   internal static let backdropImageDescription = L10n.tr("Localizable", "backdropImageDescription", fallback: "A wide background image displayed behind the item details on its media page. Multiple backdrops can be added and will cycle or be selected randomly.")
-  /// Backup
-  internal static let backup = L10n.tr("Localizable", "backup", fallback: "Backup")
-  /// Backups
-  internal static let backups = L10n.tr("Localizable", "backups", fallback: "Backups")
-  /// Create a snapshot of your server which can include the database, metadata, subtitles and trickplay.
-  internal static let backupsDescription = L10n.tr("Localizable", "backupsDescription", fallback: "Create a snapshot of your server which can include the database, metadata, subtitles and trickplay.")
   /// Banner
   internal static let banner = L10n.tr("Localizable", "banner", fallback: "Banner")
   /// A wide horizontal image displayed when browsing the library in banner mode. Only applicable to video content.
@@ -232,12 +168,6 @@ internal enum L10n {
   internal static let behindTheScenes = L10n.tr("Localizable", "behindTheScenes", fallback: "Behind the scenes")
   /// Tests your server connection to assess internet speed and adjust bandwidth automatically.
   internal static let birateAutoDescription = L10n.tr("Localizable", "birateAutoDescription", fallback: "Tests your server connection to assess internet speed and adjust bandwidth automatically.")
-  /// Birthday
-  internal static let birthday = L10n.tr("Localizable", "birthday", fallback: "Birthday")
-  /// Birthplace
-  internal static let birthplace = L10n.tr("Localizable", "birthplace", fallback: "Birthplace")
-  /// Birth year
-  internal static let birthYear = L10n.tr("Localizable", "birthYear", fallback: "Birth year")
   /// Bit depth
   internal static let bitDepth = L10n.tr("Localizable", "bitDepth", fallback: "Bit depth")
   /// Bitrate
@@ -252,20 +182,12 @@ internal enum L10n {
   internal static let bitrateTestDisclaimer = L10n.tr("Localizable", "bitrateTestDisclaimer", fallback: "Longer tests are more accurate but may result in a delayed playback.")
   /// bps
   internal static let bitsPerSecond = L10n.tr("Localizable", "bitsPerSecond", fallback: "bps")
-  /// Blocked
-  internal static let blocked = L10n.tr("Localizable", "blocked", fallback: "Blocked")
-  /// Block unrated items
-  internal static let blockUnratedItems = L10n.tr("Localizable", "blockUnratedItems", fallback: "Block unrated items")
-  /// Block items from this user with no or unrecognized rating information.
-  internal static let blockUnratedItemsDescription = L10n.tr("Localizable", "blockUnratedItemsDescription", fallback: "Block items from this user with no or unrecognized rating information.")
   /// Blue
   internal static let blue = L10n.tr("Localizable", "blue", fallback: "Blue")
   /// Book
   internal static let book = L10n.tr("Localizable", "book", fallback: "Book")
   /// Books
   internal static let books = L10n.tr("Localizable", "books", fallback: "Books")
-  /// Born
-  internal static let born = L10n.tr("Localizable", "born", fallback: "Born")
   /// Box
   internal static let box = L10n.tr("Localizable", "box", fallback: "Box")
   /// Front box art representing the physical packaging of the item, similar to what you would see on a store shelf.
@@ -276,8 +198,8 @@ internal enum L10n {
   internal static let boxRearImageDescription = L10n.tr("Localizable", "boxRearImageDescription", fallback: "Rear box art representing the back of the item\'s physical packaging, often showing descriptions or track listings.")
   /// Brightness
   internal static let brightness = L10n.tr("Localizable", "brightness", fallback: "Brightness")
-  /// Bugs and features
-  internal static let bugsAndFeatures = L10n.tr("Localizable", "bugsAndFeatures", fallback: "Bugs and features")
+  /// Browse All
+  internal static let browseAll = L10n.tr("Localizable", "browseAll", fallback: "Browse All")
   /// Buttons
   internal static let buttons = L10n.tr("Localizable", "buttons", fallback: "Buttons")
   /// Cancel
@@ -290,8 +212,6 @@ internal enum L10n {
   internal static let cancelSeriesRecording = L10n.tr("Localizable", "cancelSeriesRecording", fallback: "Cancel Series Recording")
   /// Cannot connect to host
   internal static let cannotConnectToHost = L10n.tr("Localizable", "cannotConnectToHost", fallback: "Cannot connect to host")
-  /// Capabilities
-  internal static let capabilities = L10n.tr("Localizable", "capabilities", fallback: "Capabilities")
   /// Open caption style settings
   internal static let captionStyleSettings = L10n.tr("Localizable", "captionStyleSettings", fallback: "Open caption style settings")
   /// Manage caption appearance in Settings > Accessibility > Subtitles & Captioning.
@@ -324,8 +244,6 @@ internal enum L10n {
   internal static let chapterSlider = L10n.tr("Localizable", "chapterSlider", fallback: "Chapter slider")
   /// Clear
   internal static let clear = L10n.tr("Localizable", "clear", fallback: "Clear")
-  /// Client
-  internal static let client = L10n.tr("Localizable", "client", fallback: "Client")
   /// Clip
   internal static let clip = L10n.tr("Localizable", "clip", fallback: "Clip")
   /// Close
@@ -360,12 +278,8 @@ internal enum L10n {
   internal static func columnsWithCount(_ p1: Any) -> String {
     return L10n.tr("Localizable", "columnsWithCount", String(describing: p1), fallback: "Columns: %@")
   }
-  /// Community
-  internal static let community = L10n.tr("Localizable", "community", fallback: "Community")
   /// Community rating
   internal static let communityRating = L10n.tr("Localizable", "communityRating", fallback: "Community rating")
-  /// Community rating on a scale from 1 to 10.
-  internal static let communityRatingDescription = L10n.tr("Localizable", "communityRatingDescription", fallback: "Community rating on a scale from 1 to 10.")
   /// Compact
   internal static let compact = L10n.tr("Localizable", "compact", fallback: "Compact")
   /// Compatibility
@@ -374,26 +288,18 @@ internal enum L10n {
   internal static let compatible = L10n.tr("Localizable", "compatible", fallback: "Most compatible")
   /// Converts all media to H.264 video and AAC audio for maximum compatibility. May require server transcoding for non-compatible media types.
   internal static let compatibleDescription = L10n.tr("Localizable", "compatibleDescription", fallback: "Converts all media to H.264 video and AAC audio for maximum compatibility. May require server transcoding for non-compatible media types.")
-  /// At least one component must be selected.
-  internal static let componentMustBeSelected = L10n.tr("Localizable", "componentMustBeSelected", fallback: "At least one component must be selected.")
   /// Components
   internal static let components = L10n.tr("Localizable", "components", fallback: "Components")
   /// Composer
   internal static let composer = L10n.tr("Localizable", "composer", fallback: "Composer")
   /// Conductor
   internal static let conductor = L10n.tr("Localizable", "conductor", fallback: "Conductor")
-  /// Configuration
-  internal static let configuration = L10n.tr("Localizable", "configuration", fallback: "Configuration")
   /// Confirm
   internal static let confirm = L10n.tr("Localizable", "confirm", fallback: "Confirm")
   /// Are you sure you want to delete %@ and all of its connected users?
   internal static func confirmDeleteServerAndUsers(_ p1: Any) -> String {
     return L10n.tr("Localizable", "confirmDeleteServerAndUsers", String(describing: p1), fallback: "Are you sure you want to delete %@ and all of its connected users?")
   }
-  /// Confirm new password
-  internal static let confirmNewPassword = L10n.tr("Localizable", "confirmNewPassword", fallback: "Confirm new password")
-  /// Confirm password
-  internal static let confirmPassword = L10n.tr("Localizable", "confirmPassword", fallback: "Confirm password")
   /// Connect
   internal static let connect = L10n.tr("Localizable", "connect", fallback: "Connect")
   /// Connection
@@ -422,10 +328,6 @@ internal enum L10n {
   internal static let `continue` = L10n.tr("Localizable", "continue", fallback: "Continue")
   /// Continuing
   internal static let continuing = L10n.tr("Localizable", "continuing", fallback: "Continuing")
-  /// Control other users
-  internal static let controlOtherUsers = L10n.tr("Localizable", "controlOtherUsers", fallback: "Control other users")
-  /// Control shared devices
-  internal static let controlSharedDevices = L10n.tr("Localizable", "controlSharedDevices", fallback: "Control shared devices")
   /// Count
   internal static let count = L10n.tr("Localizable", "count", fallback: "Count")
   /// Country
@@ -434,12 +336,6 @@ internal enum L10n {
   internal static let coverArtist = L10n.tr("Localizable", "coverArtist", fallback: "Cover artist")
   /// Create & join groups
   internal static let createAndJoinGroups = L10n.tr("Localizable", "createAndJoinGroups", fallback: "Create & join groups")
-  /// Create API Key
-  internal static let createAPIKeyCapitalized = L10n.tr("Localizable", "createAPIKeyCapitalized", fallback: "Create API Key")
-  /// Enter the application name for the new API key.
-  internal static let createAPIKeyMessage = L10n.tr("Localizable", "createAPIKeyMessage", fallback: "Enter the application name for the new API key.")
-  /// Create backup
-  internal static let createBackup = L10n.tr("Localizable", "createBackup", fallback: "Create backup")
   /// Create a pin to sign in to %@ on this device
   internal static func createPinForUser(_ p1: Any) -> String {
     return L10n.tr("Localizable", "createPinForUser", String(describing: p1), fallback: "Create a pin to sign in to %@ on this device")
@@ -448,72 +344,38 @@ internal enum L10n {
   internal static let creator = L10n.tr("Localizable", "creator", fallback: "Creator")
   /// Critic rating
   internal static let criticRating = L10n.tr("Localizable", "criticRating", fallback: "Critic rating")
-  /// Critic rating on a scale from 1 to 100.
-  internal static let criticRatingDescription = L10n.tr("Localizable", "criticRatingDescription", fallback: "Critic rating on a scale from 1 to 100.")
-  /// Critics
-  internal static let critics = L10n.tr("Localizable", "critics", fallback: "Critics")
-  /// Current password
-  internal static let currentPassword = L10n.tr("Localizable", "currentPassword", fallback: "Current password")
   /// Current URL
   internal static let currentURL = L10n.tr("Localizable", "currentURL", fallback: "Current URL")
   /// Custom
   internal static let custom = L10n.tr("Localizable", "custom", fallback: "Custom")
-  /// Custom bitrate
-  internal static let customBitrate = L10n.tr("Localizable", "customBitrate", fallback: "Custom bitrate")
-  /// Manually set the maximum number of connections a user can have to the server.
-  internal static let customConnectionsDescription = L10n.tr("Localizable", "customConnectionsDescription", fallback: "Manually set the maximum number of connections a user can have to the server.")
   /// Allows advanced customization of device profiles for native playback. Incorrect settings may affect playback.
   internal static let customDescription = L10n.tr("Localizable", "customDescription", fallback: "Allows advanced customization of device profiles for native playback. Incorrect settings may affect playback.")
   /// The custom device profiles will be added to the default Swiftfin device profiles.
   internal static let customDeviceProfileAdd = L10n.tr("Localizable", "customDeviceProfileAdd", fallback: "The custom device profiles will be added to the default Swiftfin device profiles.")
   /// The custom device profiles will replace the default Swiftfin device profiles.
   internal static let customDeviceProfileReplace = L10n.tr("Localizable", "customDeviceProfileReplace", fallback: "The custom device profiles will replace the default Swiftfin device profiles.")
-  /// Manually set the number of failed login attempts allowed before locking the user.
-  internal static let customFailedLoginDescription = L10n.tr("Localizable", "customFailedLoginDescription", fallback: "Manually set the number of failed login attempts allowed before locking the user.")
-  /// Custom failed logins
-  internal static let customFailedLogins = L10n.tr("Localizable", "customFailedLogins", fallback: "Custom failed logins")
   /// Customize
   internal static let customize = L10n.tr("Localizable", "customize", fallback: "Customize")
   /// Provide a custom jump interval in seconds.
   internal static let customJumpIntervalDescription = L10n.tr("Localizable", "customJumpIntervalDescription", fallback: "Provide a custom jump interval in seconds.")
-  /// Custom name
-  internal static let customName = L10n.tr("Localizable", "customName", fallback: "Custom name")
-  /// Provide a custom playback speed multiplier.
-  internal static let customPlaybackSpeedDescription = L10n.tr("Localizable", "customPlaybackSpeedDescription", fallback: "Provide a custom playback speed multiplier.")
   /// Custom profile
   internal static let customProfile = L10n.tr("Localizable", "customProfile", fallback: "Custom profile")
-  /// Custom rating
-  internal static let customRating = L10n.tr("Localizable", "customRating", fallback: "Custom rating")
-  /// Custom sessions
-  internal static let customSessions = L10n.tr("Localizable", "customSessions", fallback: "Custom sessions")
   /// Daily
   internal static let daily = L10n.tr("Localizable", "daily", fallback: "Daily")
   /// Dark
   internal static let dark = L10n.tr("Localizable", "dark", fallback: "Dark")
   /// Dashboard
   internal static let dashboard = L10n.tr("Localizable", "dashboard", fallback: "Dashboard")
-  /// Perform administrative tasks for your Jellyfin server.
-  internal static let dashboardDescription = L10n.tr("Localizable", "dashboardDescription", fallback: "Perform administrative tasks for your Jellyfin server.")
-  /// Database
-  internal static let database = L10n.tr("Localizable", "database", fallback: "Database")
   /// Date
   internal static let date = L10n.tr("Localizable", "date", fallback: "Date")
-  /// Date added
-  internal static let dateAdded = L10n.tr("Localizable", "dateAdded", fallback: "Date added")
   /// Date created
   internal static let dateCreated = L10n.tr("Localizable", "dateCreated", fallback: "Date created")
   /// Date of last added content
   internal static let dateLastContentAdded = L10n.tr("Localizable", "dateLastContentAdded", fallback: "Date of last added content")
   /// Date modified
   internal static let dateModified = L10n.tr("Localizable", "dateModified", fallback: "Date modified")
-  /// Date of death
-  internal static let dateOfDeath = L10n.tr("Localizable", "dateOfDeath", fallback: "Date of death")
   /// Date played
   internal static let datePlayed = L10n.tr("Localizable", "datePlayed", fallback: "Date played")
-  /// Dates
-  internal static let dates = L10n.tr("Localizable", "dates", fallback: "Dates")
-  /// Day of week
-  internal static let dayOfWeek = L10n.tr("Localizable", "dayOfWeek", fallback: "Day of week")
   /// Days
   internal static let days = L10n.tr("Localizable", "days", fallback: "Days")
   /// Decrease
@@ -522,52 +384,24 @@ internal enum L10n {
   internal static let decrement = L10n.tr("Localizable", "decrement", fallback: "Decrement")
   /// Default
   internal static let `default` = L10n.tr("Localizable", "default", fallback: "Default")
-  /// Admins are locked out after 5 failed attempts. Non-admins are locked out after 3 attempts.
-  internal static let defaultFailedLoginDescription = L10n.tr("Localizable", "defaultFailedLoginDescription", fallback: "Admins are locked out after 5 failed attempts. Non-admins are locked out after 3 attempts.")
   /// Delete
   internal static let delete = L10n.tr("Localizable", "delete", fallback: "Delete")
   /// Deleted
   internal static let deleted = L10n.tr("Localizable", "deleted", fallback: "Deleted")
-  /// Failed to delete device
-  internal static let deleteDeviceFailed = L10n.tr("Localizable", "deleteDeviceFailed", fallback: "Failed to delete device")
-  /// Cannot delete a session from the same device (%1$@).
-  internal static func deleteDeviceSelfDeletion(_ p1: Any) -> String {
-    return L10n.tr("Localizable", "deleteDeviceSelfDeletion", String(describing: p1), fallback: "Cannot delete a session from the same device (%1$@).")
-  }
-  /// Are you sure you wish to delete this device? This session will be logged out.
-  internal static let deleteDeviceWarning = L10n.tr("Localizable", "deleteDeviceWarning", fallback: "Are you sure you wish to delete this device? This session will be logged out.")
   /// Deleted Scene
   internal static let deletedScene = L10n.tr("Localizable", "deletedScene", fallback: "Deleted Scene")
-  /// Are you sure you want to delete this item?
-  internal static let deleteItemConfirmation = L10n.tr("Localizable", "deleteItemConfirmation", fallback: "Are you sure you want to delete this item?")
   /// Are you sure you want to delete this item? This action cannot be undone.
   internal static let deleteItemConfirmationMessage = L10n.tr("Localizable", "deleteItemConfirmationMessage", fallback: "Are you sure you want to delete this item? This action cannot be undone.")
-  /// Are you sure you want to delete the selected items?
-  internal static let deleteSelectedConfirmation = L10n.tr("Localizable", "deleteSelectedConfirmation", fallback: "Are you sure you want to delete the selected items?")
-  /// Are you sure you wish to delete all selected devices? All selected sessions will be logged out.
-  internal static let deleteSelectionDevicesWarning = L10n.tr("Localizable", "deleteSelectionDevicesWarning", fallback: "Are you sure you wish to delete all selected devices? All selected sessions will be logged out.")
-  /// Are you sure you wish to delete all selected users?
-  internal static let deleteSelectionUsersWarning = L10n.tr("Localizable", "deleteSelectionUsersWarning", fallback: "Are you sure you wish to delete all selected users?")
   /// Delete server
   internal static let deleteServer = L10n.tr("Localizable", "deleteServer", fallback: "Delete server")
-  /// Failed to delete user
-  internal static let deleteUserFailed = L10n.tr("Localizable", "deleteUserFailed", fallback: "Failed to delete user")
   /// Are you sure you want to delete %d users?
   internal static func deleteUserMultipleConfirmation(_ p1: Int) -> String {
     return L10n.tr("Localizable", "deleteUserMultipleConfirmation", p1, fallback: "Are you sure you want to delete %d users?")
-  }
-  /// Cannot delete a user from the same user (%1$@).
-  internal static func deleteUserSelfDeletion(_ p1: Any) -> String {
-    return L10n.tr("Localizable", "deleteUserSelfDeletion", String(describing: p1), fallback: "Cannot delete a user from the same user (%1$@).")
   }
   /// Are you sure you want to delete %@?
   internal static func deleteUserSingleConfirmation(_ p1: Any) -> String {
     return L10n.tr("Localizable", "deleteUserSingleConfirmation", String(describing: p1), fallback: "Are you sure you want to delete %@?")
   }
-  /// Are you sure you wish to delete this user?
-  internal static let deleteUserWarning = L10n.tr("Localizable", "deleteUserWarning", fallback: "Are you sure you wish to delete this user?")
-  /// Deletion
-  internal static let deletion = L10n.tr("Localizable", "deletion", fallback: "Deletion")
   /// Delivery
   internal static let delivery = L10n.tr("Localizable", "delivery", fallback: "Delivery")
   /// Delivery Method
@@ -576,10 +410,6 @@ internal enum L10n {
   internal static let descending = L10n.tr("Localizable", "descending", fallback: "Descending")
   /// Details
   internal static let details = L10n.tr("Localizable", "details", fallback: "Details")
-  /// Device
-  internal static let device = L10n.tr("Localizable", "device", fallback: "Device")
-  /// Device access
-  internal static let deviceAccess = L10n.tr("Localizable", "deviceAccess", fallback: "Device access")
   /// Device authentication
   internal static let deviceAuth = L10n.tr("Localizable", "deviceAuth", fallback: "Device authentication")
   /// Device authentication failed
@@ -590,14 +420,8 @@ internal enum L10n {
   internal static let deviceProfile = L10n.tr("Localizable", "deviceProfile", fallback: "Device profile")
   /// Decide which media plays natively or requires server transcoding for compatibility.
   internal static let deviceProfileDescription = L10n.tr("Localizable", "deviceProfileDescription", fallback: "Decide which media plays natively or requires server transcoding for compatibility.")
-  /// Devices
-  internal static let devices = L10n.tr("Localizable", "devices", fallback: "Devices")
-  /// Died
-  internal static let died = L10n.tr("Localizable", "died", fallback: "Died")
   /// Digital
   internal static let digital = L10n.tr("Localizable", "digital", fallback: "Digital")
-  /// Dimensions
-  internal static let dimensions = L10n.tr("Localizable", "dimensions", fallback: "Dimensions")
   /// Direct
   internal static let direct = L10n.tr("Localizable", "direct", fallback: "Direct")
   /// Plays content in its original format. May cause playback issues on unsupported media types.
@@ -620,12 +444,8 @@ internal enum L10n {
   internal static let disclaimer = L10n.tr("Localizable", "disclaimer", fallback: "Disclaimer")
   /// Dismiss
   internal static let dismiss = L10n.tr("Localizable", "dismiss", fallback: "Dismiss")
-  /// Display order
-  internal static let displayOrder = L10n.tr("Localizable", "displayOrder", fallback: "Display order")
   /// Done
   internal static let done = L10n.tr("Localizable", "done", fallback: "Done")
-  /// Double touch
-  internal static let doubleTouch = L10n.tr("Localizable", "doubleTouch", fallback: "Double touch")
   /// Download
   internal static let download = L10n.tr("Localizable", "download", fallback: "Download")
   /// Downloads
@@ -656,46 +476,24 @@ internal enum L10n {
   internal static let editServer = L10n.tr("Localizable", "editServer", fallback: "Edit server")
   /// Edit users
   internal static let editUsers = L10n.tr("Localizable", "editUsers", fallback: "Edit users")
-  /// Embedded
-  internal static let embedded = L10n.tr("Localizable", "embedded", fallback: "Embedded")
-  /// Embedded subtitles cannot be edited.
-  internal static let embeddedSubtitleFooter = L10n.tr("Localizable", "embeddedSubtitleFooter", fallback: "Embedded subtitles cannot be edited.")
-  /// Enable all devices
-  internal static let enableAllDevices = L10n.tr("Localizable", "enableAllDevices", fallback: "Enable all devices")
-  /// Enable all libraries
-  internal static let enableAllLibraries = L10n.tr("Localizable", "enableAllLibraries", fallback: "Enable all libraries")
   /// Enabled
   internal static let enabled = L10n.tr("Localizable", "enabled", fallback: "Enabled")
   /// Enabled trailers
   internal static let enabledTrailers = L10n.tr("Localizable", "enabledTrailers", fallback: "Enabled trailers")
-  /// End date
-  internal static let endDate = L10n.tr("Localizable", "endDate", fallback: "End date")
   /// Ended
   internal static let ended = L10n.tr("Localizable", "ended", fallback: "Ended")
   /// Ends at %@
   internal static func endsAt(_ p1: Any) -> String {
     return L10n.tr("Localizable", "endsAt", String(describing: p1), fallback: "Ends at %@")
   }
-  /// End time
-  internal static let endTime = L10n.tr("Localizable", "endTime", fallback: "End time")
   /// Engineer
   internal static let engineer = L10n.tr("Localizable", "engineer", fallback: "Engineer")
   /// Enhanced
   internal static let enhanced = L10n.tr("Localizable", "enhanced", fallback: "Enhanced")
-  /// Enter custom bitrate in Mbps
-  internal static let enterCustomBitrate = L10n.tr("Localizable", "enterCustomBitrate", fallback: "Enter custom bitrate in Mbps")
-  /// Enter custom failed logins limit
-  internal static let enterCustomFailedLogins = L10n.tr("Localizable", "enterCustomFailedLogins", fallback: "Enter custom failed logins limit")
-  /// Enter custom max sessions
-  internal static let enterCustomMaxSessions = L10n.tr("Localizable", "enterCustomMaxSessions", fallback: "Enter custom max sessions")
-  /// Enter the episode number.
-  internal static let enterEpisodeNumber = L10n.tr("Localizable", "enterEpisodeNumber", fallback: "Enter the episode number.")
   /// Enter pin for %@
   internal static func enterPinForUser(_ p1: Any) -> String {
     return L10n.tr("Localizable", "enterPinForUser", String(describing: p1), fallback: "Enter pin for %@")
   }
-  /// Enter the season number.
-  internal static let enterSeasonNumber = L10n.tr("Localizable", "enterSeasonNumber", fallback: "Enter the season number.")
   /// Episode
   internal static let episode = L10n.tr("Localizable", "episode", fallback: "Episode")
   /// Episodes will be compared using season and episode numbers, when available.
@@ -704,30 +502,14 @@ internal enum L10n {
   internal static func episodeNumber(_ p1: Any) -> String {
     return L10n.tr("Localizable", "episodeNumber", String(describing: p1), fallback: "Episode %1$@")
   }
-  /// Episode runtime in minutes.
-  internal static let episodeRuntimeDescription = L10n.tr("Localizable", "episodeRuntimeDescription", fallback: "Episode runtime in minutes.")
   /// Episodes
   internal static let episodes = L10n.tr("Localizable", "episodes", fallback: "Episodes")
   /// Error
   internal static let error = L10n.tr("Localizable", "error", fallback: "Error")
-  /// Error details
-  internal static let errorDetails = L10n.tr("Localizable", "errorDetails", fallback: "Error details")
   /// Evaluate
   internal static let evaluate = L10n.tr("Localizable", "evaluate", fallback: "Evaluate")
-  /// Every
-  internal static let every = L10n.tr("Localizable", "every", fallback: "Every")
   /// Everyday
   internal static let everyday = L10n.tr("Localizable", "everyday", fallback: "Everyday")
-  /// Every %1$@
-  internal static func everyInterval(_ p1: Any) -> String {
-    return L10n.tr("Localizable", "everyInterval", String(describing: p1), fallback: "Every %1$@")
-  }
-  /// Executed
-  internal static let executed = L10n.tr("Localizable", "executed", fallback: "Executed")
-  /// Existing items
-  internal static let existingItems = L10n.tr("Localizable", "existingItems", fallback: "Existing items")
-  /// This item exists on your Jellyfin Server.
-  internal static let existsOnServer = L10n.tr("Localizable", "existsOnServer", fallback: "This item exists on your Jellyfin Server.")
   /// Experimental
   internal static let experimental = L10n.tr("Localizable", "experimental", fallback: "Experimental")
   /// External
@@ -738,8 +520,6 @@ internal enum L10n {
   internal static func failedDeletionAtIndexError(_ p1: Any, _ p2: Any) -> String {
     return L10n.tr("Localizable", "failedDeletionAtIndexError", String(describing: p1), String(describing: p2), fallback: "Failed to delete item at index %1$@: %2$@")
   }
-  /// Failed logins
-  internal static let failedLogins = L10n.tr("Localizable", "failedLogins", fallback: "Failed logins")
   /// Fast Forward
   internal static let fastForward = L10n.tr("Localizable", "fastForward", fallback: "Fast Forward")
   /// Favorite
@@ -750,10 +530,6 @@ internal enum L10n {
   internal static let favorites = L10n.tr("Localizable", "favorites", fallback: "Favorites")
   /// Featurette
   internal static let featurette = L10n.tr("Localizable", "featurette", fallback: "Featurette")
-  /// File
-  internal static let file = L10n.tr("Localizable", "file", fallback: "File")
-  /// Fill
-  internal static let fill = L10n.tr("Localizable", "fill", fallback: "Fill")
   /// Filters
   internal static let filters = L10n.tr("Localizable", "filters", fallback: "Filters")
   /// Folder
@@ -768,8 +544,6 @@ internal enum L10n {
   internal static let forceDVTranscode = L10n.tr("Localizable", "forceDVTranscode", fallback: "Force Dolby Vision to transcode")
   /// Force HDR to transcode
   internal static let forceHDRTranscode = L10n.tr("Localizable", "forceHDRTranscode", fallback: "Force HDR to transcode")
-  /// Force remote media transcoding
-  internal static let forceRemoteTranscoding = L10n.tr("Localizable", "forceRemoteTranscoding", fallback: "Force remote media transcoding")
   /// Force subtitle burn-in
   internal static let forceSubtitleBurnIn = L10n.tr("Localizable", "forceSubtitleBurnIn", fallback: "Force subtitle burn-in")
   /// Forces subtitles to be burned into the video by the server instead of being rendered by the player. This requires transcoding whenever subtitles are enabled.
@@ -792,16 +566,8 @@ internal enum L10n {
   internal static let genre = L10n.tr("Localizable", "genre", fallback: "Genre")
   /// Genres
   internal static let genres = L10n.tr("Localizable", "genres", fallback: "Genres")
-  /// Categories that describe the themes or styles of media.
-  internal static let genresDescription = L10n.tr("Localizable", "genresDescription", fallback: "Categories that describe the themes or styles of media.")
   /// Gesture lock
   internal static let gestureLock = L10n.tr("Localizable", "gestureLock", fallback: "Gesture lock")
-  /// Gestures
-  internal static let gestures = L10n.tr("Localizable", "gestures", fallback: "Gestures")
-  /// Gestures locked
-  internal static let gesturesLocked = L10n.tr("Localizable", "gesturesLocked", fallback: "Gestures locked")
-  /// Gestures unlocked
-  internal static let gesturesUnlocked = L10n.tr("Localizable", "gesturesUnlocked", fallback: "Gestures unlocked")
   /// Gbps
   internal static let gigabitsPerSecond = L10n.tr("Localizable", "gigabitsPerSecond", fallback: "Gbps")
   /// Go to item
@@ -824,30 +590,16 @@ internal enum L10n {
   internal static let halfTopAndBottom = L10n.tr("Localizable", "halfTopAndBottom", fallback: "Half top and bottom")
   /// HWA
   internal static let hardwareAcceleration = L10n.tr("Localizable", "hardwareAcceleration", fallback: "HWA")
-  /// Hearing impaired
-  internal static let hearingImpaired = L10n.tr("Localizable", "hearingImpaired", fallback: "Hearing impaired")
   /// Hex color
   internal static let hexColor = L10n.tr("Localizable", "hexColor", fallback: "Hex color")
-  /// Hidden
-  internal static let hidden = L10n.tr("Localizable", "hidden", fallback: "Hidden")
-  /// Hide user from login screen
-  internal static let hideUserFromLoginScreen = L10n.tr("Localizable", "hideUserFromLoginScreen", fallback: "Hide user from login screen")
   /// Hint
   internal static let hint = L10n.tr("Localizable", "hint", fallback: "Hint")
-  /// History
-  internal static let history = L10n.tr("Localizable", "history", fallback: "History")
   /// Home
   internal static let home = L10n.tr("Localizable", "home", fallback: "Home")
-  /// Horizontal pan
-  internal static let horizontalPan = L10n.tr("Localizable", "horizontalPan", fallback: "Horizontal pan")
-  /// Horizontal swipe
-  internal static let horizontalSwipe = L10n.tr("Localizable", "horizontalSwipe", fallback: "Horizontal swipe")
   /// Hours
   internal static let hours = L10n.tr("Localizable", "hours", fallback: "Hours")
   /// ID
   internal static let id = L10n.tr("Localizable", "id", fallback: "ID")
-  /// Identify
-  internal static let identify = L10n.tr("Localizable", "identify", fallback: "Identify")
   /// Idle
   internal static let idle = L10n.tr("Localizable", "idle", fallback: "Idle")
   /// Illustrator
@@ -856,10 +608,6 @@ internal enum L10n {
   internal static let image = L10n.tr("Localizable", "image", fallback: "Images")
   /// Images
   internal static let images = L10n.tr("Localizable", "images", fallback: "Images")
-  /// Manage and customize the images associated with this media item. Select an image type to view, add, or replace images.
-  internal static let imagesDescription = L10n.tr("Localizable", "imagesDescription", fallback: "Manage and customize the images associated with this media item. Select an image type to view, add, or replace images.")
-  /// Image source
-  internal static let imageSource = L10n.tr("Localizable", "imageSource", fallback: "Image source")
   /// Inactive
   internal static let inactive = L10n.tr("Localizable", "inactive", fallback: "Inactive")
   /// Incorrect pin for %@
@@ -880,14 +628,12 @@ internal enum L10n {
   internal static let indicators = L10n.tr("Localizable", "indicators", fallback: "Indicators")
   /// Info
   internal static let info = L10n.tr("Localizable", "info", fallback: "Info")
+  /// Information
+  internal static let information = L10n.tr("Localizable", "information", fallback: "Information")
   /// Inker
   internal static let inker = L10n.tr("Localizable", "inker", fallback: "Inker")
   /// In progress
   internal static let inProgress = L10n.tr("Localizable", "inProgress", fallback: "In progress")
-  /// Install
-  internal static let install = L10n.tr("Localizable", "install", fallback: "Install")
-  /// Installed
-  internal static let installed = L10n.tr("Localizable", "installed", fallback: "Installed")
   /// Interlaced
   internal static let interlaced = L10n.tr("Localizable", "interlaced", fallback: "Interlaced")
   /// Interlaced video is not supported
@@ -910,12 +656,6 @@ internal enum L10n {
   internal static let invalidWifiName = L10n.tr("Localizable", "invalidWifiName", fallback: "Invalid Wi-Fi name")
   /// ISO type
   internal static let isoType = L10n.tr("Localizable", "isoType", fallback: "ISO type")
-  /// Item already exists
-  internal static let itemAlreadyExists = L10n.tr("Localizable", "itemAlreadyExists", fallback: "Item already exists")
-  /// %1$@ at %2$@
-  internal static func itemAtItem(_ p1: Any, _ p2: Any) -> String {
-    return L10n.tr("Localizable", "itemAtItem", String(describing: p1), String(describing: p2), fallback: "%1$@ at %2$@")
-  }
   /// Items
   internal static let items = L10n.tr("Localizable", "items", fallback: "Items")
   /// Item view
@@ -924,12 +664,8 @@ internal enum L10n {
   internal static let joinGroups = L10n.tr("Localizable", "joinGroups", fallback: "Join groups")
   /// Jump
   internal static let jump = L10n.tr("Localizable", "jump", fallback: "Jump")
-  /// Jump backward
-  internal static let jumpBackward = L10n.tr("Localizable", "jumpBackward", fallback: "Jump backward")
   /// Jump backward length
   internal static let jumpBackwardLength = L10n.tr("Localizable", "jumpBackwardLength", fallback: "Jump backward length")
-  /// Jump forward
-  internal static let jumpForward = L10n.tr("Localizable", "jumpForward", fallback: "Jump forward")
   /// Jump forward length
   internal static let jumpForwardLength = L10n.tr("Localizable", "jumpForwardLength", fallback: "Jump forward length")
   /// Kids
@@ -946,12 +682,6 @@ internal enum L10n {
   internal static let larger = L10n.tr("Localizable", "larger", fallback: "Larger")
   /// Largest
   internal static let largest = L10n.tr("Localizable", "largest", fallback: "Largest")
-  /// Last run
-  internal static let lastRun = L10n.tr("Localizable", "lastRun", fallback: "Last run")
-  /// Last ran %@
-  internal static func lastRunTime(_ p1: Any) -> String {
-    return L10n.tr("Localizable", "lastRunTime", String(describing: p1), fallback: "Last ran %@")
-  }
   /// Last seen
   internal static let lastSeen = L10n.tr("Localizable", "lastSeen", fallback: "Last seen")
   /// Latest %@
@@ -964,8 +694,6 @@ internal enum L10n {
   internal static let learnMore = L10n.tr("Localizable", "learnMore", fallback: "Learn more")
   /// Left
   internal static let `left` = L10n.tr("Localizable", "left", fallback: "Left")
-  /// Left vertical pan
-  internal static let leftVerticalPan = L10n.tr("Localizable", "leftVerticalPan", fallback: "Left vertical pan")
   /// Letter
   internal static let letter = L10n.tr("Localizable", "letter", fallback: "Letter")
   /// Letterer
@@ -976,8 +704,8 @@ internal enum L10n {
   internal static let level = L10n.tr("Localizable", "level", fallback: "Level")
   /// Libraries
   internal static let libraries = L10n.tr("Localizable", "libraries", fallback: "Libraries")
-  /// License
-  internal static let license = L10n.tr("Localizable", "license", fallback: "License")
+  /// Library
+  internal static let library = L10n.tr("Localizable", "library", fallback: "Library")
   /// Light
   internal static let light = L10n.tr("Localizable", "light", fallback: "Light")
   /// Liked items
@@ -990,10 +718,6 @@ internal enum L10n {
   internal static let live = L10n.tr("Localizable", "live", fallback: "Live")
   /// Live TV
   internal static let liveTV = L10n.tr("Localizable", "liveTV", fallback: "Live TV")
-  /// Live TV access
-  internal static let liveTVAccess = L10n.tr("Localizable", "liveTVAccess", fallback: "Live TV access")
-  /// Live TV Access
-  internal static let liveTVAccessCapitalized = L10n.tr("Localizable", "liveTVAccessCapitalized", fallback: "Live TV Access")
   /// Live TV channel
   internal static let liveTVChannel = L10n.tr("Localizable", "liveTVChannel", fallback: "Live TV channel")
   /// Live TV channels
@@ -1002,40 +726,24 @@ internal enum L10n {
   internal static let liveTVProgram = L10n.tr("Localizable", "liveTVProgram", fallback: "Live TV program")
   /// Live TV programs
   internal static let liveTVPrograms = L10n.tr("Localizable", "liveTVPrograms", fallback: "Live TV programs")
-  /// Live TV recording management
-  internal static let liveTVRecordingManagement = L10n.tr("Localizable", "liveTVRecordingManagement", fallback: "Live TV recording management")
+  /// Loading
+  internal static let loading = L10n.tr("Localizable", "loading", fallback: "Loading")
   /// Local
   internal static let local = L10n.tr("Localizable", "local", fallback: "Local")
   /// Local servers
   internal static let localServers = L10n.tr("Localizable", "localServers", fallback: "Local servers")
-  /// Location
-  internal static let location = L10n.tr("Localizable", "location", fallback: "Location")
-  /// Lock all fields
-  internal static let lockAllFields = L10n.tr("Localizable", "lockAllFields", fallback: "Lock all fields")
-  /// Locked fields
-  internal static let lockedFields = L10n.tr("Localizable", "lockedFields", fallback: "Locked fields")
-  /// Locked users
-  internal static let lockedUsers = L10n.tr("Localizable", "lockedUsers", fallback: "Locked users")
   /// Logo
   internal static let logo = L10n.tr("Localizable", "logo", fallback: "Logo")
   /// A transparent logo or title treatment overlaid on top of backdrops and other imagery. Used as a stylized alternative to plain text titles.
   internal static let logoImageDescription = L10n.tr("Localizable", "logoImageDescription", fallback: "A transparent logo or title treatment overlaid on top of backdrops and other imagery. Used as a stylized alternative to plain text titles.")
   /// Logs
   internal static let logs = L10n.tr("Localizable", "logs", fallback: "Logs")
-  /// Access the Jellyfin server logs for troubleshooting and monitoring purposes.
-  internal static let logsDescription = L10n.tr("Localizable", "logsDescription", fallback: "Access the Jellyfin server logs for troubleshooting and monitoring purposes.")
-  /// Long press
-  internal static let longPress = L10n.tr("Localizable", "longPress", fallback: "Long press")
   /// Lyricist
   internal static let lyricist = L10n.tr("Localizable", "lyricist", fallback: "Lyricist")
   /// Lyrics
   internal static let lyrics = L10n.tr("Localizable", "lyrics", fallback: "Lyrics")
   /// Malfunctioned
   internal static let malfunctioned = L10n.tr("Localizable", "malfunctioned", fallback: "Malfunctioned")
-  /// Management
-  internal static let management = L10n.tr("Localizable", "management", fallback: "Management")
-  /// Delete, upload, or search for external subtitles.
-  internal static let manageSubtitlesDescription = L10n.tr("Localizable", "manageSubtitlesDescription", fallback: "Delete, upload, or search for external subtitles.")
   /// Manual playlists folder
   internal static let manualPlaylistsFolder = L10n.tr("Localizable", "manualPlaylistsFolder", fallback: "Manual playlists folder")
   /// Manual playlists folders
@@ -1046,34 +754,10 @@ internal enum L10n {
   internal static let markAsUnplayed = L10n.tr("Localizable", "markAsUnplayed", fallback: "Mark as unplayed")
   /// Maximum
   internal static let maximum = L10n.tr("Localizable", "maximum", fallback: "Maximum")
-  /// Maximum bitrate
-  internal static let maximumBitrate = L10n.tr("Localizable", "maximumBitrate", fallback: "Maximum bitrate")
-  /// Limits the total number of connections a user can have to the server.
-  internal static let maximumConnectionsDescription = L10n.tr("Localizable", "maximumConnectionsDescription", fallback: "Limits the total number of connections a user can have to the server.")
-  /// Maximum failed login policy
-  internal static let maximumFailedLoginPolicy = L10n.tr("Localizable", "maximumFailedLoginPolicy", fallback: "Maximum failed login policy")
-  /// Sets the maximum failed login attempts before a user is locked out.
-  internal static let maximumFailedLoginPolicyDescription = L10n.tr("Localizable", "maximumFailedLoginPolicyDescription", fallback: "Sets the maximum failed login attempts before a user is locked out.")
-  /// Locked users must be re-enabled by an Administrator.
-  internal static let maximumFailedLoginPolicyReenable = L10n.tr("Localizable", "maximumFailedLoginPolicyReenable", fallback: "Locked users must be re-enabled by an Administrator.")
-  /// Maximum remote bitrate
-  internal static let maximumRemoteBitrate = L10n.tr("Localizable", "maximumRemoteBitrate", fallback: "Maximum remote bitrate")
-  /// Maximum sessions
-  internal static let maximumSessions = L10n.tr("Localizable", "maximumSessions", fallback: "Maximum sessions")
-  /// Maximum sessions policy
-  internal static let maximumSessionsPolicy = L10n.tr("Localizable", "maximumSessionsPolicy", fallback: "Maximum sessions policy")
-  /// Maximum parental rating
-  internal static let maxParentalRating = L10n.tr("Localizable", "maxParentalRating", fallback: "Maximum parental rating")
-  /// Content with a higher rating will be hidden from this user.
-  internal static let maxParentalRatingDescription = L10n.tr("Localizable", "maxParentalRatingDescription", fallback: "Content with a higher rating will be hidden from this user.")
   /// Media
   internal static let media = L10n.tr("Localizable", "media", fallback: "Media")
-  /// Media access
-  internal static let mediaAccess = L10n.tr("Localizable", "mediaAccess", fallback: "Media access")
   /// Media attributes
   internal static let mediaAttributes = L10n.tr("Localizable", "mediaAttributes", fallback: "Media attributes")
-  /// Media downloads
-  internal static let mediaDownloads = L10n.tr("Localizable", "mediaDownloads", fallback: "Media downloads")
   /// Media playback
   internal static let mediaPlayback = L10n.tr("Localizable", "mediaPlayback", fallback: "Media playback")
   /// Mbps
@@ -1086,14 +770,8 @@ internal enum L10n {
   internal static let menuImageDescription = L10n.tr("Localizable", "menuImageDescription", fallback: "A menu image originally intended for DVD or Blu-ray style menu navigation screens.")
   /// Message
   internal static let message = L10n.tr("Localizable", "message", fallback: "Message")
-  /// Message from %@
-  internal static func messageFrom(_ p1: Any) -> String {
-    return L10n.tr("Localizable", "messageFrom", String(describing: p1), fallback: "Message from %@")
-  }
   /// Metadata
   internal static let metadata = L10n.tr("Localizable", "metadata", fallback: "Metadata")
-  /// Metadata preferences
-  internal static let metadataPreferences = L10n.tr("Localizable", "metadataPreferences", fallback: "Metadata preferences")
   /// Metadata is refreshed based on settings and internet services that are enabled in Jellyfin.
   internal static let metadataRefreshDescription = L10n.tr("Localizable", "metadataRefreshDescription", fallback: "Metadata is refreshed based on settings and internet services that are enabled in Jellyfin.")
   /// Method
@@ -1110,14 +788,20 @@ internal enum L10n {
   internal static let missingCodecValues = L10n.tr("Localizable", "missingCodecValues", fallback: "Missing codec values")
   /// Mixer
   internal static let mixer = L10n.tr("Localizable", "mixer", fallback: "Mixer")
+  /// More
+  internal static let more = L10n.tr("Localizable", "more", fallback: "More")
+  /// More Info
+  internal static let moreInfo = L10n.tr("Localizable", "moreInfo", fallback: "More Info")
+  /// Move Down
+  internal static let moveDown = L10n.tr("Localizable", "moveDown", fallback: "Move Down")
+  /// Move Up
+  internal static let moveUp = L10n.tr("Localizable", "moveUp", fallback: "Move Up")
   /// Movie
   internal static let movie = L10n.tr("Localizable", "movie", fallback: "Movie")
   /// Movies
   internal static let movies = L10n.tr("Localizable", "movies", fallback: "Movies")
   /// Movies & TV
   internal static let moviesAndShows = L10n.tr("Localizable", "moviesAndShows", fallback: "Movies & TV")
-  /// Multi tap
-  internal static let multiTap = L10n.tr("Localizable", "multiTap", fallback: "Multi tap")
   /// Music
   internal static let music = L10n.tr("Localizable", "music", fallback: "Music")
   /// Music video
@@ -1128,8 +812,6 @@ internal enum L10n {
   internal static let mvc = L10n.tr("Localizable", "mvc", fallback: "MVC")
   /// Name
   internal static let name = L10n.tr("Localizable", "name", fallback: "Name")
-  /// A name is required
-  internal static let nameRequired = L10n.tr("Localizable", "nameRequired", fallback: "A name is required")
   /// Narrator
   internal static let narrator = L10n.tr("Localizable", "narrator", fallback: "Narrator")
   /// Native player interface
@@ -1142,22 +824,18 @@ internal enum L10n {
   internal static let networkTimedOut = L10n.tr("Localizable", "networkTimedOut", fallback: "Network timed out")
   /// Never
   internal static let never = L10n.tr("Localizable", "never", fallback: "Never")
-  /// Never run
-  internal static let neverRun = L10n.tr("Localizable", "neverRun", fallback: "Never run")
   /// New episodes only
   internal static let newEpisodesOnly = L10n.tr("Localizable", "newEpisodesOnly", fallback: "New episodes only")
-  /// New password
-  internal static let newPassword = L10n.tr("Localizable", "newPassword", fallback: "New password")
   /// News
   internal static let news = L10n.tr("Localizable", "news", fallback: "News")
-  /// New user
-  internal static let newUser = L10n.tr("Localizable", "newUser", fallback: "New user")
   /// Next
   internal static let next = L10n.tr("Localizable", "next", fallback: "Next")
   /// Next chapter
   internal static let nextChapter = L10n.tr("Localizable", "nextChapter", fallback: "Next chapter")
   /// Next Episode
   internal static let nextEpisode = L10n.tr("Localizable", "nextEpisode", fallback: "Next Episode")
+  /// Next Featured Title
+  internal static let nextFeaturedTitle = L10n.tr("Localizable", "nextFeaturedTitle", fallback: "Next Featured Title")
   /// Next item
   internal static let nextItem = L10n.tr("Localizable", "nextItem", fallback: "Next item")
   /// Next Up
@@ -1170,8 +848,6 @@ internal enum L10n {
   internal static let nextUpRewatch = L10n.tr("Localizable", "nextUpRewatch", fallback: "Rewatching in Next Up")
   /// No
   internal static let no = L10n.tr("Localizable", "no", fallback: "No")
-  /// No activity
-  internal static let noActivity = L10n.tr("Localizable", "noActivity", fallback: "No activity")
   /// No profiles defined. Playback issues may occur.
   internal static let noDeviceProfileWarning = L10n.tr("Localizable", "noDeviceProfileWarning", fallback: "No profiles defined. Playback issues may occur.")
   /// No episodes available
@@ -1190,8 +866,6 @@ internal enum L10n {
   internal static let noPublicUsers = L10n.tr("Localizable", "noPublicUsers", fallback: "No public users")
   /// No results
   internal static let noResults = L10n.tr("Localizable", "noResults", fallback: "No results")
-  /// No runtime limit
-  internal static let noRuntimeLimit = L10n.tr("Localizable", "noRuntimeLimit", fallback: "No runtime limit")
   /// Not supported
   internal static let notSupported = L10n.tr("Localizable", "notSupported", fallback: "Not supported")
   /// Now Playing
@@ -1214,8 +888,6 @@ internal enum L10n {
   internal static let onNow = L10n.tr("Localizable", "onNow", fallback: "On Now")
   /// Opacity
   internal static let opacity = L10n.tr("Localizable", "opacity", fallback: "Opacity")
-  /// Open in Safari
-  internal static let openInSafari = L10n.tr("Localizable", "openInSafari", fallback: "Open in Safari")
   /// Open library
   internal static let openLibrary = L10n.tr("Localizable", "openLibrary", fallback: "Open library")
   /// Options
@@ -1224,16 +896,10 @@ internal enum L10n {
   internal static let orange = L10n.tr("Localizable", "orange", fallback: "Orange")
   /// Order
   internal static let order = L10n.tr("Localizable", "order", fallback: "Order")
-  /// Original
-  internal static let original = L10n.tr("Localizable", "original", fallback: "Original")
   /// Original air date
   internal static let originalAirDate = L10n.tr("Localizable", "originalAirDate", fallback: "Original air date")
-  /// Original aspect ratio
-  internal static let originalAspectRatio = L10n.tr("Localizable", "originalAspectRatio", fallback: "Original aspect ratio")
   /// Original Media Info
   internal static let originalMediaInfo = L10n.tr("Localizable", "originalMediaInfo", fallback: "Original Media Info")
-  /// Original title
-  internal static let originalTitle = L10n.tr("Localizable", "originalTitle", fallback: "Original title")
   /// Other
   internal static let other = L10n.tr("Localizable", "other", fallback: "Other")
   /// Overview
@@ -1242,22 +908,12 @@ internal enum L10n {
   internal static let packetLength = L10n.tr("Localizable", "packetLength", fallback: "Packet Length")
   /// Padding
   internal static let padding = L10n.tr("Localizable", "padding", fallback: "Padding")
-  /// Parental controls
-  internal static let parentalControls = L10n.tr("Localizable", "parentalControls", fallback: "Parental controls")
   /// Parental rating
   internal static let parentalRating = L10n.tr("Localizable", "parentalRating", fallback: "Parental rating")
-  /// Parental ratings
-  internal static let parentalRatings = L10n.tr("Localizable", "parentalRatings", fallback: "Parental ratings")
   /// Parent index
   internal static let parentIndexNumber = L10n.tr("Localizable", "parentIndexNumber", fallback: "Parent index")
   /// Password
   internal static let password = L10n.tr("Localizable", "password", fallback: "Password")
-  /// User password has been changed.
-  internal static let passwordChangedMessage = L10n.tr("Localizable", "passwordChangedMessage", fallback: "User password has been changed.")
-  /// Changes the Jellyfin server user password. This does not change any Swiftfin settings.
-  internal static let passwordChangeWarning = L10n.tr("Localizable", "passwordChangeWarning", fallback: "Changes the Jellyfin server user password. This does not change any Swiftfin settings.")
-  /// New passwords do not match.
-  internal static let passwordsDoNotMatch = L10n.tr("Localizable", "passwordsDoNotMatch", fallback: "New passwords do not match.")
   /// Path
   internal static let path = L10n.tr("Localizable", "path", fallback: "Path")
   /// Pause
@@ -1266,18 +922,8 @@ internal enum L10n {
   internal static let penciller = L10n.tr("Localizable", "penciller", fallback: "Penciller")
   /// People
   internal static let people = L10n.tr("Localizable", "people", fallback: "People")
-  /// People who helped create or perform specific media.
-  internal static let peopleDescription = L10n.tr("Localizable", "peopleDescription", fallback: "People who helped create or perform specific media.")
   /// Perfect match
   internal static let perfectMatch = L10n.tr("Localizable", "perfectMatch", fallback: "Perfect match")
-  /// Error requesting %@ permission: %@
-  internal static func permissionRequestError(_ p1: Any, _ p2: Any) -> String {
-    return L10n.tr("Localizable", "permissionRequestError", String(describing: p1), String(describing: p2), fallback: "Error requesting %@ permission: %@")
-  }
-  /// Permissions
-  internal static let permissions = L10n.tr("Localizable", "permissions", fallback: "Permissions")
-  /// Manage additional Swiftfin settings in the Settings app.
-  internal static let permissionsSettingsAppFooter = L10n.tr("Localizable", "permissionsSettingsAppFooter", fallback: "Manage additional Swiftfin settings in the Settings app.")
   /// Person
   internal static let person = L10n.tr("Localizable", "person", fallback: "Person")
   /// Photo
@@ -1292,8 +938,6 @@ internal enum L10n {
   internal static let pictureInPicture = L10n.tr("Localizable", "pictureInPicture", fallback: "Picture in Picture")
   /// Pin
   internal static let pin = L10n.tr("Localizable", "pin", fallback: "Pin")
-  /// Pinch
-  internal static let pinch = L10n.tr("Localizable", "pinch", fallback: "Pinch")
   /// Pixel format
   internal static let pixelFormat = L10n.tr("Localizable", "pixelFormat", fallback: "Pixel format")
   /// Play
@@ -1302,10 +946,6 @@ internal enum L10n {
   internal static let playAndPause = L10n.tr("Localizable", "playAndPause", fallback: "Play / Pause")
   /// Playback
   internal static let playback = L10n.tr("Localizable", "playback", fallback: "Playback")
-  /// Shows or hides the playback controls
-  internal static let playbackControlsAccessibilityHint = L10n.tr("Localizable", "playbackControlsAccessibilityHint", fallback: "Shows or hides the playback controls")
-  /// Playback position
-  internal static let playbackPosition = L10n.tr("Localizable", "playbackPosition", fallback: "Playback position")
   /// %1$@ of %2$@
   internal static func playbackPositionOfTotal(_ p1: Any, _ p2: Any) -> String {
     return L10n.tr("Localizable", "playbackPositionOfTotal", String(describing: p1), String(describing: p2), fallback: "%1$@ of %2$@")
@@ -1346,10 +986,6 @@ internal enum L10n {
   internal static let playNextItem = L10n.tr("Localizable", "playNextItem", fallback: "Play next item")
   /// Play previous item
   internal static let playPreviousItem = L10n.tr("Localizable", "playPreviousItem", fallback: "Play previous item")
-  /// Plugins
-  internal static let plugins = L10n.tr("Localizable", "plugins", fallback: "Plugins")
-  /// Jellyfin has a collection of optional plugins that can be installed to provide additional features.
-  internal static let pluginsDescription = L10n.tr("Localizable", "pluginsDescription", fallback: "Jellyfin has a collection of optional plugins that can be installed to provide additional features.")
   /// Portrait
   internal static let portrait = L10n.tr("Localizable", "portrait", fallback: "Portrait")
   /// Community rating: %1$@ out of 10 - Spoken community rating on a scale of ten.
@@ -1404,8 +1040,6 @@ internal enum L10n {
   internal static let preferredLanguage = L10n.tr("Localizable", "preferredLanguage", fallback: "Preferred language")
   /// Premiere date
   internal static let premiereDate = L10n.tr("Localizable", "premiereDate", fallback: "Premiere date")
-  /// Press and hold to unlock
-  internal static let pressAndHoldToUnlock = L10n.tr("Localizable", "pressAndHoldToUnlock", fallback: "Press and hold to unlock")
   /// Preview
   internal static let preview = L10n.tr("Localizable", "preview", fallback: "Preview")
   /// Preview image
@@ -1414,8 +1048,6 @@ internal enum L10n {
   internal static let previous = L10n.tr("Localizable", "previous", fallback: "Previous")
   /// Previous chapter
   internal static let previousChapter = L10n.tr("Localizable", "previousChapter", fallback: "Previous chapter")
-  /// Previous item
-  internal static let previousItem = L10n.tr("Localizable", "previousItem", fallback: "Previous item")
   /// Primaries - color primaries of a video stream
   internal static let primaries = L10n.tr("Localizable", "primaries", fallback: "Primaries")
   /// Primary
@@ -1430,8 +1062,6 @@ internal enum L10n {
   internal static let production = L10n.tr("Localizable", "production", fallback: "Production")
   /// Production locations
   internal static let productionLocations = L10n.tr("Localizable", "productionLocations", fallback: "Production locations")
-  /// Production year
-  internal static let productionYear = L10n.tr("Localizable", "productionYear", fallback: "Production year")
   /// Profile
   internal static let profile = L10n.tr("Localizable", "profile", fallback: "Profile")
   /// Profile image
@@ -1450,8 +1080,6 @@ internal enum L10n {
   internal static let progress = L10n.tr("Localizable", "progress", fallback: "Progress")
   /// Protocol
   internal static let `protocol` = L10n.tr("Localizable", "protocol", fallback: "Protocol")
-  /// Provider
-  internal static let provider = L10n.tr("Localizable", "provider", fallback: "Provider")
   /// Public users
   internal static let publicUsers = L10n.tr("Localizable", "publicUsers", fallback: "Public users")
   /// Quality
@@ -1460,20 +1088,12 @@ internal enum L10n {
   internal static let queue = L10n.tr("Localizable", "queue", fallback: "Queue")
   /// Quick Connect
   internal static let quickConnect = L10n.tr("Localizable", "quickConnect", fallback: "Quick Connect")
-  /// Quick Connect code
-  internal static let quickConnectCode = L10n.tr("Localizable", "quickConnectCode", fallback: "Quick Connect code")
-  /// Enter the 6 digit code from your other device.
-  internal static let quickConnectCodeInstruction = L10n.tr("Localizable", "quickConnectCodeInstruction", fallback: "Enter the 6 digit code from your other device.")
   /// Open the Jellyfin app on your phone or web browser and sign in with your account
   internal static let quickConnectStep1 = L10n.tr("Localizable", "quickConnectStep1", fallback: "Open the Jellyfin app on your phone or web browser and sign in with your account")
   /// Open the user menu and go to the Quick Connect page
   internal static let quickConnectStep2 = L10n.tr("Localizable", "quickConnectStep2", fallback: "Open the user menu and go to the Quick Connect page")
   /// Enter the following code:
   internal static let quickConnectStep3 = L10n.tr("Localizable", "quickConnectStep3", fallback: "Enter the following code:")
-  /// Authorizing Quick Connect successful. Please continue on your other device.
-  internal static let quickConnectSuccessMessage = L10n.tr("Localizable", "quickConnectSuccessMessage", fallback: "Authorizing Quick Connect successful. Please continue on your other device.")
-  /// This user will be authenticated to the other device.
-  internal static let quickConnectUserDisclaimer = L10n.tr("Localizable", "quickConnectUserDisclaimer", fallback: "This user will be authenticated to the other device.")
   /// Random
   internal static let random = L10n.tr("Localizable", "random", fallback: "Random")
   /// Random image
@@ -1490,6 +1110,8 @@ internal enum L10n {
   internal static let recentlyAdded = L10n.tr("Localizable", "recentlyAdded", fallback: "Recently added")
   /// Recently played
   internal static let recentlyPlayed = L10n.tr("Localizable", "recentlyPlayed", fallback: "Recently played")
+  /// Recent Searches
+  internal static let recentSearches = L10n.tr("Localizable", "recentSearches", fallback: "Recent Searches")
   /// Recommended
   internal static let recommended = L10n.tr("Localizable", "recommended", fallback: "Recommended")
   /// Record
@@ -1516,10 +1138,6 @@ internal enum L10n {
   internal static let regional = L10n.tr("Localizable", "regional", fallback: "Regional")
   /// Regular
   internal static let regular = L10n.tr("Localizable", "regular", fallback: "Regular")
-  /// Release
-  internal static let release = L10n.tr("Localizable", "release", fallback: "Release")
-  /// Release date
-  internal static let releaseDate = L10n.tr("Localizable", "releaseDate", fallback: "Release date")
   /// Remember filters
   internal static let rememberFilters = L10n.tr("Localizable", "rememberFilters", fallback: "Remember filters")
   /// Remember layout
@@ -1532,38 +1150,20 @@ internal enum L10n {
   internal static let remixer = L10n.tr("Localizable", "remixer", fallback: "Remixer")
   /// Remote - whether a media source is remote
   internal static let remote = L10n.tr("Localizable", "remote", fallback: "Remote")
-  /// Remote connections
-  internal static let remoteConnections = L10n.tr("Localizable", "remoteConnections", fallback: "Remote connections")
-  /// Remote control
-  internal static let remoteControl = L10n.tr("Localizable", "remoteControl", fallback: "Remote control")
   /// Remove all
   internal static let removeAll = L10n.tr("Localizable", "removeAll", fallback: "Remove all")
   /// Remove from favorites
   internal static let removeFromFavorites = L10n.tr("Localizable", "removeFromFavorites", fallback: "Remove from favorites")
+  /// Remove from Up Next
+  internal static let removeFromUpNext = L10n.tr("Localizable", "removeFromUpNext", fallback: "Remove from Up Next")
   /// Remux
   internal static let remux = L10n.tr("Localizable", "remux", fallback: "Remux")
-  /// Reorder
-  internal static let reorder = L10n.tr("Localizable", "reorder", fallback: "Reorder")
   /// Replace
   internal static let replace = L10n.tr("Localizable", "replace", fallback: "Replace")
   /// Replace all metadata
   internal static let replaceAllMetadata = L10n.tr("Localizable", "replaceAllMetadata", fallback: "Replace all metadata")
-  /// Are you sure you want to replace this item?
-  internal static let replaceItemConfirmation = L10n.tr("Localizable", "replaceItemConfirmation", fallback: "Are you sure you want to replace this item?")
-  /// Replace subtitle
-  internal static let replaceSubtitle = L10n.tr("Localizable", "replaceSubtitle", fallback: "Replace subtitle")
-  /// Repositories
-  internal static let repositories = L10n.tr("Localizable", "repositories", fallback: "Repositories")
-  /// Repositories provide the plugins available to install on your server.
-  internal static let repositoriesDescription = L10n.tr("Localizable", "repositoriesDescription", fallback: "Repositories provide the plugins available to install on your server.")
-  /// A repository with this name already exists
-  internal static let repositoryNameAlreadyExists = L10n.tr("Localizable", "repositoryNameAlreadyExists", fallback: "A repository with this name already exists")
-  /// A repository with this URL already exists
-  internal static let repositoryURLAlreadyExists = L10n.tr("Localizable", "repositoryURLAlreadyExists", fallback: "A repository with this URL already exists")
   /// Required
   internal static let `required` = L10n.tr("Localizable", "required", fallback: "Required")
-  /// Require device authentication when signing in to the user.
-  internal static let requireDeviceAuthDescription = L10n.tr("Localizable", "requireDeviceAuthDescription", fallback: "Require device authentication when signing in to the user.")
   /// Require device authentication to sign in to %@ on this device.
   internal static func requireDeviceAuthForUser(_ p1: Any) -> String {
     return L10n.tr("Localizable", "requireDeviceAuthForUser", String(describing: p1), fallback: "Require device authentication to sign in to %@ on this device.")
@@ -1572,8 +1172,6 @@ internal enum L10n {
   internal static let requirePinDescription = L10n.tr("Localizable", "requirePinDescription", fallback: "Require a local pin when signing in to the user. This pin is unrecoverable.")
   /// Reset
   internal static let reset = L10n.tr("Localizable", "reset", fallback: "Reset")
-  /// Reset the filter values to none.
-  internal static let resetFilterFooter = L10n.tr("Localizable", "resetFilterFooter", fallback: "Reset the filter values to none.")
   /// Reset settings
   internal static let resetSettings = L10n.tr("Localizable", "resetSettings", fallback: "Reset settings")
   /// Reset Swiftfin user settings.
@@ -1584,20 +1182,6 @@ internal enum L10n {
   internal static let resolution = L10n.tr("Localizable", "resolution", fallback: "Resolution")
   /// Restart required
   internal static let restartRequired = L10n.tr("Localizable", "restartRequired", fallback: "Restart required")
-  /// Restart server
-  internal static let restartServer = L10n.tr("Localizable", "restartServer", fallback: "Restart server")
-  /// Are you sure you want to restart the server?
-  internal static let restartWarning = L10n.tr("Localizable", "restartWarning", fallback: "Are you sure you want to restart the server?")
-  /// Restore
-  internal static let restore = L10n.tr("Localizable", "restore", fallback: "Restore")
-  /// Restore backup
-  internal static let restoreBackup = L10n.tr("Localizable", "restoreBackup", fallback: "Restore backup")
-  /// The server will restart and all current data will be replaced with the contents of this backup.
-  internal static let restoreWarning = L10n.tr("Localizable", "restoreWarning", fallback: "The server will restart and all current data will be replaced with the contents of this backup.")
-  /// Restoring
-  internal static let restoring = L10n.tr("Localizable", "restoring", fallback: "Restoring")
-  /// The server is restarting to restore from this backup. You may need to log back in when the restore completes.
-  internal static let restoringMessage = L10n.tr("Localizable", "restoringMessage", fallback: "The server is restarting to restore from this backup. You may need to log back in when the restore completes.")
   /// Resume
   internal static let resume = L10n.tr("Localizable", "resume", fallback: "Resume")
   /// Resume offset
@@ -1608,20 +1192,14 @@ internal enum L10n {
   internal static let retain = L10n.tr("Localizable", "retain", fallback: "Retain")
   /// Retry
   internal static let retry = L10n.tr("Localizable", "retry", fallback: "Retry")
-  /// Reviews
-  internal static let reviews = L10n.tr("Localizable", "reviews", fallback: "Reviews")
+  /// Retry Libraries
+  internal static let retryLibraries = L10n.tr("Localizable", "retryLibraries", fallback: "Retry Libraries")
   /// Rewatching
   internal static let rewatching = L10n.tr("Localizable", "rewatching", fallback: "Rewatching")
   /// Rewind
   internal static let rewind = L10n.tr("Localizable", "rewind", fallback: "Rewind")
   /// Right
   internal static let `right` = L10n.tr("Localizable", "right", fallback: "Right")
-  /// Right vertical pan
-  internal static let rightVerticalPan = L10n.tr("Localizable", "rightVerticalPan", fallback: "Right vertical pan")
-  /// Role
-  internal static let role = L10n.tr("Localizable", "role", fallback: "Role")
-  /// Rotate
-  internal static let rotate = L10n.tr("Localizable", "rotate", fallback: "Rotate")
   /// Run
   internal static let run = L10n.tr("Localizable", "run", fallback: "Run")
   /// Running...
@@ -1646,8 +1224,6 @@ internal enum L10n {
   internal static let scene = L10n.tr("Localizable", "scene", fallback: "Scene")
   /// Schedule
   internal static let schedule = L10n.tr("Localizable", "schedule", fallback: "Schedule")
-  /// Schedule already exists
-  internal static let scheduleAlreadyExists = L10n.tr("Localizable", "scheduleAlreadyExists", fallback: "Schedule already exists")
   /// Score
   internal static let score = L10n.tr("Localizable", "score", fallback: "Score")
   /// Screenshot
@@ -1676,6 +1252,8 @@ internal enum L10n {
   internal static let secondarySubtitles = L10n.tr("Localizable", "secondarySubtitles", fallback: "Secondary subtitles")
   /// Security
   internal static let security = L10n.tr("Localizable", "security", fallback: "Security")
+  /// See All
+  internal static let seeAll = L10n.tr("Localizable", "seeAll", fallback: "See All")
   /// Seek
   internal static let seek = L10n.tr("Localizable", "seek", fallback: "Seek")
   /// See more
@@ -1686,8 +1264,6 @@ internal enum L10n {
   internal static let selectImage = L10n.tr("Localizable", "selectImage", fallback: "Select image")
   /// Select server
   internal static let selectServer = L10n.tr("Localizable", "selectServer", fallback: "Select server")
-  /// Send
-  internal static let send = L10n.tr("Localizable", "send", fallback: "Send")
   /// Send progress reports
   internal static let sendProgressReports = L10n.tr("Localizable", "sendProgressReports", fallback: "Send progress reports")
   /// Series
@@ -1700,8 +1276,6 @@ internal enum L10n {
   internal static let seriesSettings = L10n.tr("Localizable", "seriesSettings", fallback: "Series Settings")
   /// Server
   internal static let server = L10n.tr("Localizable", "server", fallback: "Server")
-  /// Server logs
-  internal static let serverLogs = L10n.tr("Localizable", "serverLogs", fallback: "Server logs")
   /// Servers
   internal static let servers = L10n.tr("Localizable", "servers", fallback: "Servers")
   /// Swiftfin requires Jellyfin version %@ or higher.
@@ -1710,8 +1284,6 @@ internal enum L10n {
   }
   /// Session
   internal static let session = L10n.tr("Localizable", "session", fallback: "Session")
-  /// Sessions
-  internal static let sessions = L10n.tr("Localizable", "sessions", fallback: "Sessions")
   /// Set a hint when prompting for the pin.
   internal static let setPinHintDescription = L10n.tr("Localizable", "setPinHintDescription", fallback: "Set a hint when prompting for the pin.")
   /// Settings
@@ -1738,10 +1310,6 @@ internal enum L10n {
   internal static let showWatched = L10n.tr("Localizable", "showWatched", fallback: "Show watched")
   /// Shuffle
   internal static let shuffle = L10n.tr("Localizable", "shuffle", fallback: "Shuffle")
-  /// Shutdown server
-  internal static let shutdownServer = L10n.tr("Localizable", "shutdownServer", fallback: "Shutdown server")
-  /// Are you sure you want to shutdown the server?
-  internal static let shutdownWarning = L10n.tr("Localizable", "shutdownWarning", fallback: "Are you sure you want to shutdown the server?")
   /// Sidebar
   internal static let sidebar = L10n.tr("Localizable", "sidebar", fallback: "Sidebar")
   /// Sign in
@@ -1750,6 +1318,8 @@ internal enum L10n {
   internal static func signInToServer(_ p1: UnsafePointer<CChar>) -> String {
     return L10n.tr("Localizable", "signInToServer", p1, fallback: "Sign in to %s")
   }
+  /// Sign Out
+  internal static let signOut = L10n.tr("Localizable", "signOut", fallback: "Sign Out")
   /// Sign out on background
   internal static let signoutBackground = L10n.tr("Localizable", "signoutBackground", fallback: "Sign out on background")
   /// Signs out the last user when Swiftfin has been in the background without media playback after some time.
@@ -1770,6 +1340,8 @@ internal enum L10n {
   internal static let skipDuplicates = L10n.tr("Localizable", "skipDuplicates", fallback: "Skip duplicates")
   /// Skip Intro
   internal static let skipIntro = L10n.tr("Localizable", "skipIntro", fallback: "Skip Intro")
+  /// Skip Recap
+  internal static let skipRecap = L10n.tr("Localizable", "skipRecap", fallback: "Skip Recap")
   /// Sleeps at %1$@
   internal static func sleepsAtTime(_ p1: Any) -> String {
     return L10n.tr("Localizable", "sleepsAtTime", String(describing: p1), fallback: "Sleeps at %1$@")
@@ -1780,8 +1352,6 @@ internal enum L10n {
   internal static let slider = L10n.tr("Localizable", "slider", fallback: "Slider")
   /// Slow scrub
   internal static let slowScrub = L10n.tr("Localizable", "slowScrub", fallback: "Slow scrub")
-  /// Slow scrubbing
-  internal static let slowScrubbing = L10n.tr("Localizable", "slowScrubbing", fallback: "Slow scrubbing")
   /// Smaller
   internal static let smaller = L10n.tr("Localizable", "smaller", fallback: "Smaller")
   /// Smallest
@@ -1792,12 +1362,8 @@ internal enum L10n {
   internal static let sort = L10n.tr("Localizable", "sort", fallback: "Sort")
   /// Sort name
   internal static let sortName = L10n.tr("Localizable", "sortName", fallback: "Sort name")
-  /// Sort title
-  internal static let sortTitle = L10n.tr("Localizable", "sortTitle", fallback: "Sort title")
   /// Source
   internal static let source = L10n.tr("Localizable", "source", fallback: "Source")
-  /// Source code
-  internal static let sourceCode = L10n.tr("Localizable", "sourceCode", fallback: "Source code")
   /// Special features
   internal static let specialFeatures = L10n.tr("Localizable", "specialFeatures", fallback: "Special features")
   /// Splashscreen
@@ -1810,18 +1376,12 @@ internal enum L10n {
   internal static let sports = L10n.tr("Localizable", "sports", fallback: "Sports")
   /// Square
   internal static let square = L10n.tr("Localizable", "square", fallback: "Square")
-  /// Start
-  internal static let start = L10n.tr("Localizable", "start", fallback: "Start")
   /// Start date
   internal static let startDate = L10n.tr("Localizable", "startDate", fallback: "Start date")
-  /// Start time
-  internal static let startTime = L10n.tr("Localizable", "startTime", fallback: "Start time")
   /// Status
   internal static let status = L10n.tr("Localizable", "status", fallback: "Status")
   /// Stop
   internal static let stop = L10n.tr("Localizable", "stop", fallback: "Stop")
-  /// Are you sure you want to stop this user's playback?
-  internal static let stopPlaybackWarning = L10n.tr("Localizable", "stopPlaybackWarning", fallback: "Are you sure you want to stop this user\'s playback?")
   /// Stop Recording
   internal static let stopRecording = L10n.tr("Localizable", "stopRecording", fallback: "Stop Recording")
   /// Story arc
@@ -1838,8 +1398,6 @@ internal enum L10n {
   internal static let studio = L10n.tr("Localizable", "studio", fallback: "Studio")
   /// Studios
   internal static let studios = L10n.tr("Localizable", "studios", fallback: "Studios")
-  /// Studio(s) involved in the creation of media.
-  internal static let studiosDescription = L10n.tr("Localizable", "studiosDescription", fallback: "Studio(s) involved in the creation of media.")
   /// Style
   internal static let style = L10n.tr("Localizable", "style", fallback: "Style")
   /// Subtitle
@@ -1864,34 +1422,20 @@ internal enum L10n {
   internal static let subtitles = L10n.tr("Localizable", "subtitles", fallback: "Subtitles")
   /// Track
   internal static let subtitleTrack = L10n.tr("Localizable", "subtitleTrack", fallback: "Track")
-  /// Success
-  internal static let success = L10n.tr("Localizable", "success", fallback: "Success")
   /// Superseded
   internal static let superseded = L10n.tr("Localizable", "superseded", fallback: "Superseded")
   /// Supplements
   internal static let supplements = L10n.tr("Localizable", "supplements", fallback: "Supplements")
-  /// Media control
-  internal static let supportsMediaControl = L10n.tr("Localizable", "supportsMediaControl", fallback: "Media control")
-  /// Persistent identifier
-  internal static let supportsPersistentIdentifier = L10n.tr("Localizable", "supportsPersistentIdentifier", fallback: "Persistent identifier")
+  /// Switch Server
+  internal static let switchServer = L10n.tr("Localizable", "switchServer", fallback: "Switch Server")
   /// Switch user
   internal static let switchUser = L10n.tr("Localizable", "switchUser", fallback: "Switch user")
-  /// SyncPlay
-  internal static let syncPlay = L10n.tr("Localizable", "syncPlay", fallback: "SyncPlay")
   /// System
   internal static let system = L10n.tr("Localizable", "system", fallback: "System")
   /// Tab bar
   internal static let tabBar = L10n.tr("Localizable", "tabBar", fallback: "Tab bar")
-  /// Tagline
-  internal static let tagline = L10n.tr("Localizable", "tagline", fallback: "Tagline")
-  /// Taglines
-  internal static let taglines = L10n.tr("Localizable", "taglines", fallback: "Taglines")
   /// Tags
   internal static let tags = L10n.tr("Localizable", "tags", fallback: "Tags")
-  /// Labels used to organize or highlight specific attributes of media.
-  internal static let tagsDescription = L10n.tr("Localizable", "tagsDescription", fallback: "Labels used to organize or highlight specific attributes of media.")
-  /// Task
-  internal static let task = L10n.tr("Localizable", "task", fallback: "Task")
   /// Aborted
   internal static let taskAborted = L10n.tr("Localizable", "taskAborted", fallback: "Aborted")
   /// Cancelled
@@ -1900,10 +1444,6 @@ internal enum L10n {
   internal static let taskCompleted = L10n.tr("Localizable", "taskCompleted", fallback: "Completed")
   /// Failed
   internal static let taskFailed = L10n.tr("Localizable", "taskFailed", fallback: "Failed")
-  /// Tasks
-  internal static let tasks = L10n.tr("Localizable", "tasks", fallback: "Tasks")
-  /// Tasks are operations that are scheduled to run periodically or can be triggered manually.
-  internal static let tasksDescription = L10n.tr("Localizable", "tasksDescription", fallback: "Tasks are operations that are scheduled to run periodically or can be triggered manually.")
   /// Tbps
   internal static let terabitsPerSecond = L10n.tr("Localizable", "terabitsPerSecond", fallback: "Tbps")
   /// Test
@@ -1922,20 +1462,12 @@ internal enum L10n {
   internal static let thumb = L10n.tr("Localizable", "thumb", fallback: "Thumb")
   /// A thumbnail image used on the homepage and when browsing the library in thumbnail mode. Only applicable to video content.
   internal static let thumbImageDescription = L10n.tr("Localizable", "thumbImageDescription", fallback: "A thumbnail image used on the homepage and when browsing the library in thumbnail mode. Only applicable to video content.")
-  /// Time
-  internal static let time = L10n.tr("Localizable", "time", fallback: "Time")
   /// Time Base
   internal static let timeBase = L10n.tr("Localizable", "timeBase", fallback: "Time Base")
   /// Time elapsed
   internal static let timeElapsed = L10n.tr("Localizable", "timeElapsed", fallback: "Time elapsed")
   /// Time left
   internal static let timeLeft = L10n.tr("Localizable", "timeLeft", fallback: "Time left")
-  /// Time limit
-  internal static let timeLimit = L10n.tr("Localizable", "timeLimit", fallback: "Time limit")
-  /// Time limit: %1$@
-  internal static func timeLimitLabelWithValue(_ p1: Any) -> String {
-    return L10n.tr("Localizable", "timeLimitLabelWithValue", String(describing: p1), fallback: "Time limit: %1$@")
-  }
   /// Timestamp
   internal static let timestamp = L10n.tr("Localizable", "timestamp", fallback: "Timestamp")
   /// Title
@@ -1962,14 +1494,10 @@ internal enum L10n {
   internal static let transfer = L10n.tr("Localizable", "transfer", fallback: "Transfer")
   /// Translator
   internal static let translator = L10n.tr("Localizable", "translator", fallback: "Translator")
-  /// Trickplay
-  internal static let trickplay = L10n.tr("Localizable", "trickplay", fallback: "Trickplay")
+  /// Trending
+  internal static let trending = L10n.tr("Localizable", "trending", fallback: "Trending")
   /// Trickplays
   internal static let trickplays = L10n.tr("Localizable", "trickplays", fallback: "Trickplays")
-  /// Trigger already exists
-  internal static let triggerAlreadyExists = L10n.tr("Localizable", "triggerAlreadyExists", fallback: "Trigger already exists")
-  /// Triggers
-  internal static let triggers = L10n.tr("Localizable", "triggers", fallback: "Triggers")
   /// TV
   internal static let tv = L10n.tr("Localizable", "tv", fallback: "TV")
   /// TV channel
@@ -1982,8 +1510,6 @@ internal enum L10n {
   internal static let tvPrograms = L10n.tr("Localizable", "tvPrograms", fallback: "TV programs")
   /// TV shows
   internal static let tvShows = L10n.tr("Localizable", "tvShows", fallback: "TV shows")
-  /// TV Shows
-  internal static let tvShowsCapitalized = L10n.tr("Localizable", "tvShowsCapitalized", fallback: "TV Shows")
   /// Type
   internal static let type = L10n.tr("Localizable", "type", fallback: "Type")
   /// Unable to find host
@@ -2006,10 +1532,6 @@ internal enum L10n {
   internal static let unauthorized = L10n.tr("Localizable", "unauthorized", fallback: "Unauthorized")
   /// Unauthorized user
   internal static let unauthorizedUser = L10n.tr("Localizable", "unauthorizedUser", fallback: "Unauthorized user")
-  /// Uninstall
-  internal static let uninstall = L10n.tr("Localizable", "uninstall", fallback: "Uninstall")
-  /// Are you sure you want to uninstall this plugin? The server must be restarted to complete the removal.
-  internal static let uninstallPluginWarning = L10n.tr("Localizable", "uninstallPluginWarning", fallback: "Are you sure you want to uninstall this plugin? The server must be restarted to complete the removal.")
   /// Unknown
   internal static let unknown = L10n.tr("Localizable", "unknown", fallback: "Unknown")
   /// The audio stream information is unknown
@@ -2020,26 +1542,12 @@ internal enum L10n {
   internal static let unknownVideoStreamInfo = L10n.tr("Localizable", "unknownVideoStreamInfo", fallback: "The video stream information is unknown")
   /// Unlimited
   internal static let unlimited = L10n.tr("Localizable", "unlimited", fallback: "Unlimited")
-  /// The user can connect to the server without any limits.
-  internal static let unlimitedConnectionsDescription = L10n.tr("Localizable", "unlimitedConnectionsDescription", fallback: "The user can connect to the server without any limits.")
-  /// Allows unlimited failed login attempts without locking the user.
-  internal static let unlimitedFailedLoginDescription = L10n.tr("Localizable", "unlimitedFailedLoginDescription", fallback: "Allows unlimited failed login attempts without locking the user.")
-  /// Unlock playback controls
-  internal static let unlockPlaybackControls = L10n.tr("Localizable", "unlockPlaybackControls", fallback: "Unlock playback controls")
   /// Unplayed
   internal static let unplayed = L10n.tr("Localizable", "unplayed", fallback: "Unplayed")
   /// Unreleased
   internal static let unreleased = L10n.tr("Localizable", "unreleased", fallback: "Unreleased")
-  /// You have unsaved changes. Are you sure you want to discard them?
-  internal static let unsavedChangesMessage = L10n.tr("Localizable", "unsavedChangesMessage", fallback: "You have unsaved changes. Are you sure you want to discard them?")
-  /// Upload file
-  internal static let uploadFile = L10n.tr("Localizable", "uploadFile", fallback: "Upload file")
-  /// Upload photo
-  internal static let uploadPhoto = L10n.tr("Localizable", "uploadPhoto", fallback: "Upload photo")
   /// URL
   internal static let url = L10n.tr("Localizable", "url", fallback: "URL")
-  /// A URL is required
-  internal static let urlRequired = L10n.tr("Localizable", "urlRequired", fallback: "A URL is required")
   /// Use
   internal static let use = L10n.tr("Localizable", "use", fallback: "Use")
   /// Use as transcoding profile
@@ -2050,8 +1558,6 @@ internal enum L10n {
   internal static let userDeviceAuthRequiredDescription = L10n.tr("Localizable", "userDeviceAuthRequiredDescription", fallback: "This user will require device authentication.")
   /// Username
   internal static let username = L10n.tr("Localizable", "username", fallback: "Username")
-  /// A username is required
-  internal static let usernameRequired = L10n.tr("Localizable", "usernameRequired", fallback: "A username is required")
   /// This user will require a pin.
   internal static let userPinRequiredDescription = L10n.tr("Localizable", "userPinRequiredDescription", fallback: "This user will require a pin.")
   /// User root folder
@@ -2098,8 +1604,6 @@ internal enum L10n {
   internal static let videoRangeType = L10n.tr("Localizable", "videoRangeType", fallback: "Video range type")
   /// The video range type is not supported
   internal static let videoRangeTypeNotSupported = L10n.tr("Localizable", "videoRangeTypeNotSupported", fallback: "The video range type is not supported")
-  /// Video remuxing
-  internal static let videoRemuxing = L10n.tr("Localizable", "videoRemuxing", fallback: "Video remuxing")
   /// Video resolution
   internal static let videoResolution = L10n.tr("Localizable", "videoResolution", fallback: "Video resolution")
   /// The video resolution is not supported
@@ -2108,14 +1612,10 @@ internal enum L10n {
   internal static let videoRotationNotSupported = L10n.tr("Localizable", "videoRotationNotSupported", fallback: "The video rotation is not supported")
   /// Videos
   internal static let videos = L10n.tr("Localizable", "videos", fallback: "Videos")
-  /// Video transcoding
-  internal static let videoTranscoding = L10n.tr("Localizable", "videoTranscoding", fallback: "Video transcoding")
   /// Some views may need an app restart to update.
   internal static let viewsMayRequireRestart = L10n.tr("Localizable", "viewsMayRequireRestart", fallback: "Some views may need an app restart to update.")
   /// Volume
   internal static let volume = L10n.tr("Localizable", "volume", fallback: "Volume")
-  /// Votes
-  internal static let votes = L10n.tr("Localizable", "votes", fallback: "Votes")
   /// Weekday
   internal static let weekday = L10n.tr("Localizable", "weekday", fallback: "Weekday")
   /// Weekend
@@ -2124,12 +1624,10 @@ internal enum L10n {
   internal static let weekly = L10n.tr("Localizable", "weekly", fallback: "Weekly")
   /// When timer ends
   internal static let whenTimerEnds = L10n.tr("Localizable", "whenTimerEnds", fallback: "When timer ends")
+  /// Who’s watching?
+  internal static let whoIsWatching = L10n.tr("Localizable", "whoIsWatching", fallback: "Who’s watching?")
   /// Wi-Fi
   internal static let wifi = L10n.tr("Localizable", "wifi", fallback: "Wi-Fi")
-  /// Wi-Fi Name
-  internal static let wifiName = L10n.tr("Localizable", "wifiName", fallback: "Wi-Fi Name")
-  /// This will be created as a new item on your Jellyfin Server.
-  internal static let willBeCreatedOnServer = L10n.tr("Localizable", "willBeCreatedOnServer", fallback: "This will be created as a new item on your Jellyfin Server.")
   /// %1$@ with Enhancement Layer
   internal static func withEnhancementLayer(_ p1: Any) -> String {
     return L10n.tr("Localizable", "withEnhancementLayer", String(describing: p1), fallback: "%1$@ with Enhancement Layer")

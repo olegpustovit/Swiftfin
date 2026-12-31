@@ -60,6 +60,12 @@ final class ServerSocketManager {
     private func start() {
         stop()
 
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-disableServerSocket") {
+            return
+        }
+        #endif
+
         tasks = [
             Task { [weak self] in await self?.runConnection() },
             Task { [weak self] in await self?.observeServerConnectionChange() },

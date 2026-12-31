@@ -32,7 +32,6 @@ jobs:
       fail-fast: false
       matrix:
         scheme:
-          - "Swiftfin"
           - "Swiftfin tvOS"
 
     runs-on: xcode-27
@@ -80,6 +79,29 @@ jobs:
             bundle exec fastlane buildLane \
               "scheme:$SCHEME" \
               "xcodeVersion:$XCODE_VERSION"
+
+      - name: Prepare Jellyfin test fixtures
+        run: Scripts/testserver.sh setup
+
+      - name: Run tvOS playback, focus and state regressions
+        run: make test DERIVED_DATA=build
+
+      - name: Verify loaded library pages and focus survive refresh
+        run: make test-paging DERIVED_DATA=build
+
+      - name: Verify generated item merge schema
+        run: python3 Scripts/generate-item-fields.py build/SourcePackages/checkouts/jellyfin-sdk-swift --check
+
+      - name: Upload regression results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: tvOS-regressions
+          path: |
+            .build/test.log
+            .build/test-paging.log
+            build/Logs/Test/*.xcresult
+          if-no-files-found: ignore
 
       - name: Save Swift packages
         if: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && steps.swift-packages.outputs.cache-hit != 'true' }}

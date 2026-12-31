@@ -18,11 +18,7 @@ import SwiftUI
 final class AVMediaPlayer: NSObject, MediaPlayer, MediaPlayerMetadataProviding {
 
     var allowsAutomaticPiP = false {
-        didSet {
-            #if os(iOS)
-            pipController?.canStartPictureInPictureAutomaticallyFromInline = allowsAutomaticPiP
-            #endif
-        }
+        didSet {}
     }
 
     let displayTitle = MediaPlayerType.avPlayer.displayTitle
@@ -39,17 +35,11 @@ final class AVMediaPlayer: NSObject, MediaPlayer, MediaPlayerMetadataProviding {
     private(set) var subtitleCues: Set<SubtitleCue> = []
     private(set) var videoState = VideoPlaybackState()
 
-    #if os(iOS)
-    @ObservationIgnored
-    private var automaticPiPObservation: AnyCancellable?
-    #endif
-
     @ObservationIgnored
     private var cachedAudioGroup: AVMediaSelectionGroup?
     @ObservationIgnored
     private var cachedSubtitleGroup: AVMediaSelectionGroup?
 
-    #if os(tvOS)
     @ObservationIgnored
     private weak var displayManager: AVDisplayManager? {
         didSet {
@@ -60,7 +50,6 @@ final class AVMediaPlayer: NSObject, MediaPlayer, MediaPlayerMetadataProviding {
 
     @ObservationIgnored
     private var displayModeSwitchObserver: NSKeyValueObservation?
-    #endif
 
     @ObservationIgnored
     private weak var loadedItem: MediaPlayerItem?
@@ -85,6 +74,19 @@ final class AVMediaPlayer: NSObject, MediaPlayer, MediaPlayerMetadataProviding {
     @ObservationIgnored
     private var subtitleOutput: AVPlayerItemLegibleOutput?
 
+    #if DEBUG
+    var subtitleDiagnostics: [String: Any] {
+        guard let group = cachedSubtitleGroup else { return ["options": []] }
+
+        return [
+            "options": group.options.map { "\($0.displayName) [\($0.extendedLanguageTag ?? "?")]" },
+            "selected": player.currentItem?.currentMediaSelection.selectedMediaOption(in: group)?.displayName ?? "off",
+            "requested": loadedItem?.effectiveSubtitleStreamIndex ?? -1,
+            "mapped": loadedItem?.indexMap.playerIndex(for: loadedItem?.effectiveSubtitleStreamIndex) ?? -1,
+        ]
+    }
+    #endif
+
     override init() {
         player = AVPlayer()
         playerLayer = AVPlayerLayer(player: player)
@@ -93,10 +95,6 @@ final class AVMediaPlayer: NSObject, MediaPlayer, MediaPlayerMetadataProviding {
 
         player.appliesMediaSelectionCriteriaAutomatically = false
         player.allowsExternalPlayback = true
-
-        #if os(iOS)
-        automaticPiPObservation = observeAutomaticPictureInPicture()
-        #endif
     }
 
     isolated deinit {
@@ -121,9 +119,7 @@ final class AVMediaPlayer: NSObject, MediaPlayer, MediaPlayerMetadataProviding {
 
         setupPiP()
 
-        #if os(tvOS)
         observeDisplayModeSwitch()
-        #endif
     }
 
     func updateMetadata(for item: MediaPlayerItem, artwork: UIImage?) {
@@ -175,10 +171,8 @@ final class AVMediaPlayer: NSObject, MediaPlayer, MediaPlayerMetadataProviding {
 
         videoState = VideoPlaybackState()
 
-        #if os(tvOS)
         displayModeSwitchObserver = nil
         displayManager?.preferredDisplayCriteria = nil
-        #endif
     }
 
     func setRate(_ rate: Double) {
@@ -242,15 +236,15 @@ final class AVMediaPlayer: NSObject, MediaPlayer, MediaPlayerMetadataProviding {
         }
 
         guard let item = player.currentItem, let group else { return }
-        guard let index = stream.index, let option = group.options[safe: index] else {
-            if stream.type == .subtitle {
-                item.select(nil, in: group)
+
+        let selected = item.currentMediaSelection.selectedMediaOption(in: group)
+        if let index = stream.index, let option = group.options[safe: index] {
+            if selected != option {
+                item.select(option, in: group)
             }
-
-            return
+        } else if stream.type == .subtitle, selected != nil {
+            item.select(nil, in: group)
         }
-
-        item.select(option, in: group)
     }
 
     private func isCurrent(_ playerItem: AVPlayerItem, generation: Int) -> Bool {
@@ -350,6 +344,22 @@ extension AVMediaPlayer {
             .store(in: &playbackObservations)
 
         NotificationCenter.default
+            .publisher(for: .AVPlayerItemFailedToPlayToEndTime, object: playerItem)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] notification in
+                MainActor.assumeIsolated {
+                    guard let self, self.isCurrent(playerItem, generation: generation) else { return }
+
+                    let error = notification.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
+                    self.mediaSession?.playerDidFail(
+                        error ?? ErrorMessage(L10n.unknownError),
+                        from: self
+                    )
+                }
+            }
+            .store(in: &playbackObservations)
+
+        NotificationCenter.default
             .publisher(for: .AVPlayerItemDidPlayToEndTime, object: playerItem)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
@@ -395,23 +405,29 @@ extension AVMediaPlayer {
     }
 
     private func prepare(_ playerItem: AVPlayerItem, item: MediaPlayerItem, generation: Int) async {
-        let audioGroup = try? await playerItem.asset.loadMediaSelectionGroup(for: .audible)
-        let subtitleGroup = try? await playerItem.asset.loadMediaSelectionGroup(for: .legible)
+        async let audio = try? playerItem.asset.loadMediaSelectionGroup(for: .audible)
+        async let subtitles = try? playerItem.asset.loadMediaSelectionGroup(for: .legible)
+        let (audioGroup, subtitleGroup) = await (audio, subtitles)
         guard !Task.isCancelled, isCurrent(playerItem, generation: generation) else { return }
 
         cachedAudioGroup = audioGroup
         cachedSubtitleGroup = subtitleGroup
 
         var indexMap = MediaTrackIndexMap()
+        let assetStreams = MediaTrackIndexMap.avPlayerStreams(
+            from: item.mediaSource.mediaStreams ?? [],
+            isTranscoding: item.mediaSource.transcodingURL != nil,
+            selectedAudioStreamIndex: item.selectedAudioStreamIndex
+        )
 
         for (streams, group) in [(item.audioStreams, audioGroup), (item.subtitleStreams, subtitleGroup)] {
             guard let group else { continue }
 
-            let internalStreams = streams.filter { $0.isExternal != true }
+            let availableStreams = assetStreams.filter { $0.type == streams.first?.type }
 
-            for stream in streams {
+            for stream in availableStreams {
                 guard let index = stream.index,
-                      let option = selectionOption(matching: index, in: group, from: internalStreams),
+                      let option = selectionOption(matching: index, in: group, from: availableStreams),
                       let playerIndex = group.options.firstIndex(of: option)
                 else { continue }
 
@@ -421,16 +437,13 @@ extension AVMediaPlayer {
 
         item.setTrackIndexes(indexMap)
 
-        #if os(tvOS)
         await updatePreferredDisplayCriteria()
 
         guard !Task.isCancelled, isCurrent(playerItem, generation: generation) else { return }
 
-        #endif
-
         let startSeconds = item.baseItem.startSeconds ?? .zero
 
-        if !item.baseItem.isLiveStream {
+        if !item.baseItem.isLiveStream, startSeconds != .zero || playerItem.currentTime() > .zero {
             let finished = await player.seek(
                 to: CMTime(seconds: startSeconds.seconds, preferredTimescale: 600),
                 toleranceBefore: .zero,
@@ -468,18 +481,24 @@ extension AVMediaPlayer {
         in group: AVMediaSelectionGroup,
         from streams: [MediaStream]
     ) -> AVMediaSelectionOption? {
+        guard streams.contains(where: { $0.index == index }) else { return nil }
+
         if streams.count == group.options.count,
            let position = streams.firstIndex(where: { $0.index == index }) {
             return group.options[position]
         }
 
-        if group.options.count == 1 {
+        if streams.count == 1, group.options.count == 1 {
             return group.options.first
         }
 
-        if let language = streams.first(property: \.index, equalTo: index)?.language {
+        if let stream = streams.first(where: { $0.index == index }), let language = stream.language {
+            let options = stream.type == .subtitle ? group.options.filter {
+                $0.hasMediaCharacteristic(.containsOnlyForcedSubtitles) == (stream.isForced == true)
+            } : group.options
+
             return AVMediaSelectionGroup.mediaSelectionOptions(
-                from: group.options,
+                from: options,
                 filteredAndSortedAccordingToPreferredLanguages: [language]
             )
             .first
@@ -497,14 +516,13 @@ extension AVMediaPlayer {
             isReady: isReady,
             isPlaying: player.timeControlStatus == .playing,
             isSeekable: duration != nil || item.seekableTimeRanges.isNotEmpty,
+            isSeeking: pendingSeek != nil,
             duration: duration,
             isBuffering: player.timeControlStatus == .waitingToPlayAtSpecifiedRate &&
                 (player.reasonForWaitingToPlay == .toMinimizeStalls || player.reasonForWaitingToPlay == .evaluatingBufferingRate)
         )
 
-        #if os(tvOS)
         snapshot.isWaitingForDisplay = displayManager?.isDisplayModeSwitchInProgress == true
-        #endif
 
         mediaSession?.playerDidUpdate(snapshot, from: self)
     }
@@ -521,10 +539,6 @@ extension AVMediaPlayer: MediaPlayerPictureInPictureProviding {
         pipController = controller
         controller?.delegate = self
         controller?.requiresLinearPlayback = false
-
-        #if os(iOS)
-        controller?.canStartPictureInPictureAutomaticallyFromInline = allowsAutomaticPiP
-        #endif
 
         pipAvailableObserver = controller?.observe(\.isPictureInPicturePossible, options: [.initial, .new]) { [weak self] controller, _ in
             let available = controller.isPictureInPicturePossible
@@ -617,13 +631,10 @@ extension AVMediaPlayer: VideoMediaPlayer {
     func videoSurfaceDidMove(to window: UIWindow) {
         setupPiP()
 
-        #if os(tvOS)
         displayManager = window.avDisplayManager
-        #endif
     }
 }
 
-#if os(tvOS)
 extension AVMediaPlayer {
 
     private func observeDisplayModeSwitch() {
@@ -650,7 +661,6 @@ extension AVMediaPlayer {
         displayManager.preferredDisplayCriteria = AVDisplayCriteria(refreshRate: nominalFrameRate, formatDescription: formatDescription)
     }
 }
-#endif
 
 extension AVMediaPlayer: MediaPlayerSubtitleCueProviding, @preconcurrency AVPlayerItemLegibleOutputPushDelegate {
 

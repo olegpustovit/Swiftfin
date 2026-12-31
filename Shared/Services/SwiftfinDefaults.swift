@@ -179,7 +179,7 @@ extension Defaults.Keys {
             }
 
             static var letterPickerOrientation: Key<LetterPickerOrientation> {
-                UserKey("letterPickerOrientation", default: .disabled)
+                UserKey("letterPickerOrientation", default: .trailing)
             }
 
             static var style: Key<LibraryStyle> {
@@ -287,12 +287,8 @@ extension Defaults.Keys {
         }
 
         static var mediaPlayerType: Key<MediaPlayerType> {
-            #if os(tvOS)
             // AVPlayer powers the native Apple TV playback interface.
             UserKey("videoPlayerType", default: .avPlayer)
-            #else
-            UserKey("videoPlayerType", default: .mpv)
-            #endif
         }
 
         /// Use the system `AVPlayerViewController` interface on tvOS when the AVPlayer engine is selected.
@@ -409,12 +405,6 @@ extension Defaults.Keys {
         static var serverConnectionAutoSwitch: Key<Bool> {
             UserKey("experimentalServerConnectionAutoSwitch", default: false)
         }
-
-        #if os(iOS)
-        static var chromecast: Key<Bool> {
-            UserKey("experimentalChromecast", default: false)
-        }
-        #endif
 
         static var videoPlayerEPG: Key<Bool> {
             UserKey("experimentalVideoPlayerEPG", default: false)

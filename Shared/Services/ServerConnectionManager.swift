@@ -12,11 +12,13 @@ import Foundation
 import JellyfinAPI
 import Logging
 import Network
+import Observation
 import Pulse
 
 @MainActor
-@Stateful
-final class ServerConnectionManager: ObservableObject {
+@StatefulObservable
+@Observable
+final class ServerConnectionManager {
 
     @CasePathable
     enum Action {

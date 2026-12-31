@@ -54,9 +54,6 @@ struct FormItemSection<Item: Poster>: PresentationView {
         }
         .listRowBackground(Color.clear)
         .listRowInsets(.zero)
-        #if os(iOS)
-        .listRowCornerRadius(0)
-        #endif
     }
 
     @ContentBuilder

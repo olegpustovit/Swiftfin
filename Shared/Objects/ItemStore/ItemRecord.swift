@@ -84,29 +84,21 @@ final class ItemRecord: Identifiable {
 
         let excluded: Set<String> = ["Id", "UserData", "CurrentProgram", "PlaylistItemId"]
         let metadataFields = patch.fields.subtracting(excluded)
-        // Revision changes are committed only after decoding succeeds
+        // Merge values and revisions atomically on the store actor.
         var metadataRevisions = self.metadataRevisions
         var value = previous
 
         if metadataFields.isNotEmpty || patch.scope != .partial {
-            var incomingMetadata = patch.value
-            incomingMetadata.userData = nil
-            incomingMetadata.currentProgram = nil
-            incomingMetadata.playlistItemID = nil
-
-            let incoming = try JSONSerialization.encode(incomingMetadata).filter { !excluded.contains($0.key) }
-            let existing = try JSONSerialization.encode(previousMetadata).filter { !excluded.contains($0.key) }
-            var merged = metadataRevisions.merge(
-                existing,
-                with: incoming,
-                presentFields: metadataFields,
+            let fields = metadataRevisions.fieldsToMerge(
+                present: metadataFields,
+                allFields: ItemDTOFields.metadataKeys,
                 revision: revision,
                 replacing: patch.scope != .partial
             )
-
-            merged["Id"] = id
-            value = try JSONSerialization.decode(BaseItemDto.self, from: merged)
-            value.userData = previous.userData
+            ItemDTOFields.mergeMetadata(patch.value, into: &value, fields: fields)
+            value.id = id
+            value.currentProgram = nil
+            value.playlistItemID = nil
         }
 
         var userDataRevisions = self.userDataRevisions
@@ -114,16 +106,15 @@ final class ItemRecord: Identifiable {
         if patch.scope == .fullItem || (patch.scope == .partial && patch.fields.contains("UserData")) {
             if let incoming = patch.value.userData {
                 if userDataRevisions.accepts(revision) {
-                    let existing = try JSONSerialization.encode(previous.userData ?? UserItemDataDto(key: incoming.key))
-                    let merged = try userDataRevisions.merge(
-                        existing,
-                        with: JSONSerialization.encode(incoming),
-                        presentFields: patch.userDataFields,
+                    var data = previous.userData ?? UserItemDataDto(key: incoming.key)
+                    let fields = userDataRevisions.fieldsToMerge(
+                        present: patch.userDataFields,
+                        allFields: ItemDTOFields.userDataKeys,
                         revision: revision,
                         replacing: patch.scope == .fullItem
                     )
-
-                    value.userData = try JSONSerialization.decode(UserItemDataDto.self, from: merged)
+                    ItemDTOFields.mergeUserData(incoming, into: &data, fields: fields)
+                    value.userData = data
                     value.userData?.itemID = id
                 }
             } else if revision >= userDataRevisions.latest {

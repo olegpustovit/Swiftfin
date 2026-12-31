@@ -9,6 +9,7 @@
 
 SHELL := /bin/bash
 SIM_NAME ?= Swiftfin Apple TV
+DERIVED_DATA ?= .build/DerivedData
 export SIM_NAME
 
 .DEFAULT_GOAL := help
@@ -32,23 +33,43 @@ run-app: ## Build and launch in the simulator without starting the test server
 	@Scripts/simulator.sh run
 
 .PHONY: test
-test: server ## Run NativePlaybackTests (UI tests) in the simulator against the test server
+test: server ## Run native playback UI tests and playback regressions against the test server
+	@Scripts/testserver.sh prepare-tests
 	@Scripts/simulator.sh create
 	set -o pipefail; xcodebuild test \
 		-project Swiftfin.xcodeproj \
 		-scheme "Swiftfin tvOS" \
 		-destination "platform=tvOS Simulator,name=$(SIM_NAME)" \
-		-derivedDataPath .build/DerivedData \
+		-derivedDataPath "$(DERIVED_DATA)" \
 		-skipMacroValidation -skipPackagePluginValidation \
+		-parallel-testing-enabled NO -collect-test-diagnostics never \
 		-only-testing:"Swiftfin tvOS Screenshots/NativePlaybackTests" \
+		-only-testing:"Swiftfin tvOS Screenshots/PlaybackRegressionTests" \
+		-only-testing:"Swiftfin tvOS Screenshots/StateRegressionTests" \
+		-only-testing:"Swiftfin tvOS Screenshots/AppUXTests" \
+		-only-testing:"Swiftfin tvOS Screenshots/ItemMergeRegressionTests" \
 		2>&1 | tee .build/test.log | grep -E "error:|Test Case .*(passed|failed)|\*\* TEST"
 
 .PHONY: device
 device: ## Build, sign, and install on a paired Apple TV (pair it in Xcode first)
 	@Scripts/install-appletv.sh
 
+.PHONY: test-paging
+test-paging: server ## Verify loaded pages, focus and scroll through a real foreground refresh
+	@python3 Scripts/prepare-paging-fixtures.py --count 250
+	@Scripts/simulator.sh create
+	set -o pipefail; xcodebuild test \
+		-project Swiftfin.xcodeproj -scheme "Swiftfin tvOS" \
+		-destination "platform=tvOS Simulator,name=$(SIM_NAME)" \
+		-derivedDataPath "$(DERIVED_DATA)" \
+		-skipMacroValidation -skipPackagePluginValidation \
+		-parallel-testing-enabled NO -collect-test-diagnostics never \
+		-only-testing:"Swiftfin tvOS Screenshots/PagingUXTests" \
+		2>&1 | tee .build/test-paging.log | grep -E "error:|Test Case .*(passed|failed)|\*\* TEST"
+
 .PHONY: testflight
-testflight: ## Archive and upload a tvOS build to TestFlight (Xcode account or ASC_KEY_ID/ASC_ISSUER_ID)
+testflight: test ## Run playback regressions, then archive and upload a tvOS build to TestFlight
+	@$(MAKE) test-paging
 	@Scripts/testflight.sh
 
 .PHONY: server

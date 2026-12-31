@@ -14,8 +14,6 @@ on:
         required: true
         type: choice
         options:
-          - All
-          - iOS
           - tvOS
       version:
         description: "Version"
@@ -39,7 +37,6 @@ jobs:
     name: Resolve platform
     runs-on: ubuntu-latest
     env:
-      IOS_SCHEME: "Swiftfin"
       TVOS_SCHEME: "Swiftfin tvOS"
       EVENT_NAME: ${{ github.event_name }}
       PLATFORM_INPUT: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.platform || inputs.platform || github.event.inputs.platform }}
@@ -56,27 +53,8 @@ jobs:
             printf '%s' "${1:-}" | tr -d '\r\n'
           }
 
-          if [ "$EVENT_NAME" = "schedule" ]; then
-            platform="all"
-          else
-            platform="$(clean "$PLATFORM_INPUT" | tr '[:upper:]' '[:lower:]')"
-          fi
-
-          case "$platform" in
-            ios)
-              matrix="{\"include\":[{\"platform\":\"ios\",\"scheme\":\"$IOS_SCHEME\"}]}"
-              ;;
-            tvos)
-              matrix="{\"include\":[{\"platform\":\"tvos\",\"scheme\":\"$TVOS_SCHEME\"}]}"
-              ;;
-            all)
-              matrix="{\"include\":[{\"platform\":\"ios\",\"scheme\":\"$IOS_SCHEME\"},{\"platform\":\"tvos\",\"scheme\":\"$TVOS_SCHEME\"}]}"
-              ;;
-            *)
-              echo "Invalid platform '$platform'. Use ios, tvos, or all."
-              exit 1
-              ;;
-          esac
+          platform="tvos"
+          matrix="{\"include\":[{\"platform\":\"tvos\",\"scheme\":\"$TVOS_SCHEME\"}]}"
 
           echo "platform=$platform" >> "$GITHUB_OUTPUT"
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
@@ -95,8 +73,10 @@ jobs:
       PLATFORM: ${{ matrix.platform }}
       SCHEME: ${{ matrix.scheme }}
       BUILD_CERTIFICATE_BASE64: ${{ github.event.client_payload.BUILD_CERTIFICATE_BASE64 || secrets.BUILD_CERTIFICATE_BASE64 }}
-      BUILD_PROVISION_PROFILE_BASE64: ${{ matrix.platform == 'ios' && (github.event.client_payload.BUILD_PROVISION_PROFILE_IOS_BASE64 || secrets.BUILD_PROVISION_PROFILE_IOS_BASE64) || (github.event.client_payload.BUILD_PROVISION_PROFILE_TVOS_BASE64 || secrets.BUILD_PROVISION_PROFILE_TVOS_BASE64) }}
-      FL_PROFILE_NAME_BASE64: ${{ matrix.platform == 'ios' && (github.event.client_payload.PROFILE_NAME_IOS_BASE64 || secrets.PROFILE_NAME_IOS_BASE64) || (github.event.client_payload.PROFILE_NAME_TVOS_BASE64 || secrets.PROFILE_NAME_TVOS_BASE64) }}
+      BUILD_PROVISION_PROFILE_BASE64: ${{ github.event.client_payload.BUILD_PROVISION_PROFILE_TVOS_BASE64 || secrets.BUILD_PROVISION_PROFILE_TVOS_BASE64 }}
+      BUILD_TOP_SHELF_PROVISION_PROFILE_BASE64: ${{ github.event.client_payload.BUILD_TOP_SHELF_PROVISION_PROFILE_BASE64 || secrets.BUILD_TOP_SHELF_PROVISION_PROFILE_BASE64 }}
+      FL_PROFILE_NAME_BASE64: ${{ github.event.client_payload.PROFILE_NAME_TVOS_BASE64 || secrets.PROFILE_NAME_TVOS_BASE64 }}
+      FL_TOP_SHELF_PROFILE_NAME_BASE64: ${{ github.event.client_payload.TOP_SHELF_PROFILE_NAME_BASE64 || secrets.TOP_SHELF_PROFILE_NAME_BASE64 }}
       P12_PASSWORD: ${{ github.event.client_payload.P12_PASSWORD || secrets.P12_PASSWORD }}
       KEYCHAIN_PASSWORD: CI_PASSWORD
       FL_KEY_ID: ${{ github.event.client_payload.APP_STORE_KEY_ID || secrets.APP_STORE_KEY_ID }}
@@ -123,6 +103,18 @@ jobs:
 
       - name: Install Homebrew dependencies
         run: brew bundle --file Brewfile
+
+      - name: Prepare Jellyfin test fixtures
+        run: Scripts/testserver.sh setup
+
+      - name: Run tvOS playback, focus and state regressions
+        run: make test DERIVED_DATA=build
+
+      - name: Verify loaded library pages and focus survive refresh
+        run: make test-paging DERIVED_DATA=build
+
+      - name: Verify generated item merge schema
+        run: python3 Scripts/generate-item-fields.py build/SourcePackages/checkouts/jellyfin-sdk-swift --check
 
       - name: Resolve Xcode version
         id: xcode
@@ -160,19 +152,22 @@ jobs:
 
           cert_base64="$(clean "$BUILD_CERTIFICATE_BASE64")"
           profile_base64="$(clean "$BUILD_PROVISION_PROFILE_BASE64")"
+          top_shelf_profile_base64="$(clean "$BUILD_TOP_SHELF_PROVISION_PROFILE_BASE64")"
           p12_password="$(clean "$P12_PASSWORD")"
 
-          if [ -z "$cert_base64" ] || [ -z "$profile_base64" ] || [ -z "$p12_password" ]; then
+          if [ -z "$cert_base64" ] || [ -z "$profile_base64" ] || [ -z "$top_shelf_profile_base64" ] || [ -z "$p12_password" ]; then
             echo "Missing required signing values"
             exit 1
           fi
 
           cert_path="$RUNNER_TEMP/build_certificate.p12"
           profile_path="$RUNNER_TEMP/build_${PLATFORM}.mobileprovision"
+          top_shelf_profile_path="$RUNNER_TEMP/build_top_shelf.mobileprovision"
           keychain_path="$RUNNER_TEMP/app-signing.keychain-db"
 
           decode_base64_to_file "$cert_base64" "$cert_path"
           decode_base64_to_file "$profile_base64" "$profile_path"
+          decode_base64_to_file "$top_shelf_profile_base64" "$top_shelf_profile_path"
 
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$keychain_path"
           security set-keychain-settings -lut 21600 "$keychain_path"
@@ -186,6 +181,8 @@ jobs:
           sudo mkdir -p "/Library/MobileDevice/Provisioning Profiles"
           cp "$profile_path" "$HOME/Library/MobileDevice/Provisioning Profiles"
           sudo cp "$profile_path" "/Library/MobileDevice/Provisioning Profiles"
+          cp "$top_shelf_profile_path" "$HOME/Library/MobileDevice/Provisioning Profiles"
+          sudo cp "$top_shelf_profile_path" "/Library/MobileDevice/Provisioning Profiles"
 
       - name: Generate changelog
         id: changelog
@@ -241,6 +238,7 @@ jobs:
           issuer_id="$(clean "$FL_ISSUER_ID")"
           code_sign_base64="$(clean "$FL_CODE_SIGN_BASE64")"
           profile_name_base64="$(clean "$FL_PROFILE_NAME_BASE64")"
+          top_shelf_profile_name_base64="$(clean "$FL_TOP_SHELF_PROFILE_NAME_BASE64")"
           payload_build="$(clean "$PAYLOAD_BUILD")"
           payload_version="$(clean "$PAYLOAD_VERSION")"
 
@@ -251,6 +249,7 @@ jobs:
           require_non_empty "$(clean "$FL_KEY_CONTENTS")" "FL_KEY_CONTENTS"
           require_non_empty "$code_sign_base64" "FL_CODE_SIGN_BASE64"
           require_non_empty "$profile_name_base64" "FL_PROFILE_NAME_BASE64"
+          require_non_empty "$top_shelf_profile_name_base64" "FL_TOP_SHELF_PROFILE_NAME_BASE64"
           require_non_empty "$resolved_xcode_version" "XCODE_VERSION"
           require_non_empty "$SCHEME" "SCHEME"
 
@@ -262,6 +261,7 @@ jobs:
             "issuerID:$issuer_id"
             "codeSign64:$code_sign_base64"
             "profileName64:$profile_name_base64"
+            "topShelfProfileName64:$top_shelf_profile_name_base64"
             "xcodeVersion:$resolved_xcode_version"
             "changelogFile:$changelog_file"
             "scheme:$SCHEME"

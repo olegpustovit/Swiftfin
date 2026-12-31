@@ -19,9 +19,6 @@ enum ItemActionButton: String, CaseIterable, Displayable, Equatable, Identifiabl
     case subtitles
     case refresh
     case delete
-    #if os(iOS)
-    case editMetadata
-    #endif
 
     var displayTitle: String {
         switch self {
@@ -43,10 +40,6 @@ enum ItemActionButton: String, CaseIterable, Displayable, Equatable, Identifiabl
             L10n.subtitles
         case .delete:
             L10n.delete
-        #if os(iOS)
-        case .editMetadata:
-            L10n.edit
-        #endif
         }
     }
 
@@ -74,10 +67,6 @@ enum ItemActionButton: String, CaseIterable, Displayable, Equatable, Identifiabl
             "captions.bubble"
         case .delete:
             "trash"
-        #if os(iOS)
-        case .editMetadata:
-            "pencil"
-        #endif
         }
     }
 
@@ -119,7 +108,4 @@ enum ItemActionButton: String, CaseIterable, Displayable, Equatable, Identifiabl
         .subtitles,
         .delete
     ]
-        #if os(iOS)
-            .prepending(.editMetadata)
-        #endif
 }

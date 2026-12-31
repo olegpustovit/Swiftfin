@@ -11,6 +11,12 @@ import XCTest
 extension Robot {
 
     func signIn(to server: String, username: String) {
+        // On a fresh install nothing reports focus until the first remote press.
+        if !snapshotElements().contains(where: \.hasFocus) {
+            sleep(2)
+            XCUIRemote.shared.press(.down)
+            sleep(1)
+        }
         tap(button(L10n.connect))
 
         let field = waitFor(app.textFields[L10n.url])
@@ -35,14 +41,6 @@ extension Robot {
         tap(largest(buttons(containing: L10n.addUser)))
         type(username, into: waitFor(app.textFields[L10n.username]))
 
-        #if os(iOS)
-        if UIDevice.isPad {
-            // The software keyboard moves the iPad sign-in sheet. Submit from the password field.
-            type("\n", into: waitFor(app.secureTextFields[L10n.password]))
-            return
-        }
-        #endif
-
         tap(button(L10n.signIn))
     }
 
@@ -53,12 +51,17 @@ extension Robot {
     }
 
     func media() -> Self {
-        selectTab(L10n.media)
+        selectTab(L10n.library)
         return self
     }
 
+    /// Opens a library card from the Library tab.
     func library(_ name: String) -> Self {
-        tap(largest(buttons(labeled: name)))
+        selectTab(L10n.library)
+        // The Movies/Shows tabs share library names; cards are the larger buttons.
+        let card = largest(buttons(labeled: name))
+        tap(card)
+        sleep(2)
         return self
     }
 
@@ -71,36 +74,44 @@ extension Robot {
     }
 
     func switchUser() -> Self {
-        #if os(iOS)
-        home()
-        tap(button(L10n.settings))
-        #else
         selectTab(L10n.settings)
-        #endif
 
         tap(button(L10n.switchUser))
         return self
     }
 
     private func selectTab(_ name: String) {
-        #if os(tvOS)
-        let tab = button(name)
+        let diagnostic = app.otherElements["tabNavigationDiagnostics"]
+        func isSelected() -> Bool {
+            let fields = (diagnostic.value as? String ?? "").split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false)
+            return fields.count == 2 && fields[1] == name
+        }
 
-        if waitFor(tab).isSelected {
+        // Nothing reports focus until the first remote press after launch.
+        if !snapshotElements().contains(where: \.hasFocus) {
+            XCUIRemote.shared.press(.down)
+            sleep(1)
+        }
+
+        if diagnostic.exists, isSelected() {
             return
         }
 
-        sleep(2)
+        let tab = app.tabBars.buttons[name].firstMatch
+        waitFor(tab)
 
-        for _ in 0 ..< 6 where tab.frame.width < 10 {
-            // The tab bar animates into place after a Menu press.
+        // The top tab bar slides off-screen while content is focused; Menu brings focus
+        // back to it. Menu on the visible tab bar would leave the app, so only press while hidden.
+        for _ in 0 ..< 2 where tab.frame.maxY <= 0 || tab.frame.height == 0 {
             XCUIRemote.shared.press(.menu)
-            sleep(3)
+            sleep(2)
         }
-        #else
-        let tab = UIDevice.isPad ? app.cells[name].firstMatch : button(name)
-        #endif
 
-        tap(tab)
+        // Focusing a top tab selects it.
+        focus(tab)
+        let selected = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !diagnostic.exists || isSelected() }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 10), .completed, "Tab bar did not select \(name)")
+        XCUIRemote.shared.press(.down)
+        sleep(1)
     }
 }

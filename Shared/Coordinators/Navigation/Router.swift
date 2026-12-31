@@ -82,7 +82,7 @@ struct Router: DynamicProperty {
     @Environment(\.self)
     private var environment
 
-    private let wrapperBox: PublishedBox<Wrapper?> = .init(initialValue: nil)
+    private let wrapperBox: ObservableValueBox<Wrapper?> = .init(initialValue: nil)
 
     var wrappedValue: Wrapper {
         if let wrapper = wrapperBox.value {

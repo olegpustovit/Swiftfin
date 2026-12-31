@@ -59,8 +59,8 @@ extension UserSession {
 
         let records: [ItemRecord]
         if let provider = response.value as? any BaseItemPatchProvider {
-            let object = try JSONSerialization.jsonObject(with: response.data)
-            let patches = try provider.patches(from: object, scope: itemScope)
+            let patches = try await ItemPatchDecoder.shared.patches(from: provider, data: response.data, scope: itemScope)
+            try items.validate()
             records = try patches.compactMap { try items.merge($0, token: token) }
         } else {
             records = []
@@ -78,7 +78,9 @@ extension UserSession {
 
     func receiveSessionItems(_ sessions: [SessionInfoDto]) throws -> [ItemRecord] {
         let token = try items.beginRequest()
-        let patches = try sessions.patches()
+        let patches = try sessions.compactMap { session in
+            try session.nowPlayingItem.map { try ItemPatch.snapshot($0.withoutUserData) }
+        }
         return try patches.compactMap { try items.merge($0, token: token) }
     }
 
@@ -98,6 +100,28 @@ extension UserSession {
         }
     }
 
+    func removeFromUpNext(_ entry: ItemEntry) async throws {
+        try items.validate()
+        if (entry.snapshot.userData?.playbackPositionTicks ?? 0) > 0 {
+            let token = try items.beginRequest()
+            let response = try await client.send(Paths.updateItemUserData(
+                itemID: entry.itemID,
+                userID: user.id,
+                UpdateUserItemDataDto(playbackPositionTicks: 0, playedPercentage: 0)
+            ))
+            try items.validate()
+            var data = response.value
+            data.itemID = entry.itemID
+            try items.mergeUserData(data, token: token)
+        }
+        var hidden = StoredValues[.User.hiddenUpNextIDs]
+        hidden.insert(entry.snapshot.seriesID ?? entry.itemID)
+        StoredValues[.User.hiddenUpNextIDs] = hidden
+        items.invalidateProgressRows(itemID: entry.itemID)
+        items.libraryDidChange()
+        TopShelfBridge.update(session: self)
+    }
+
     private func updateUserData(
         _ entry: ItemEntry,
         field: ItemUserDataField,
@@ -106,8 +130,8 @@ extension UserSession {
     ) async throws {
         try await items.mutateUserData(entry.item, field: field, to: value) {
             let response = try await self.client.send(request())
-            let object = try JSONSerialization.jsonObject(with: response.data) as? [String: Any] ?? [:]
-            return (response.value, Set(object.keys))
+            let fields = try await ItemPatchDecoder.shared.userDataFields(from: response.data)
+            return (response.value, fields)
         }
     }
 }

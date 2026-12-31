@@ -29,6 +29,6 @@ struct EPGChannelsLibrary: BaseItemKindLibrary {
         let request = Paths.getLiveTvChannels(parameters: parameters)
         let response = try await pageState.userSession.client.send(request)
 
-        return try pageState.items(from: response)
+        return try await pageState.items(from: response)
     }
 }

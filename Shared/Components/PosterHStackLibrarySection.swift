@@ -37,6 +37,9 @@ where Library.Element: LibraryElement, Library.Element: Poster {
     @Router
     private var router
 
+    @PlayMedia
+    private var playMedia
+
     let group: PosterGroup<Library>
     let viewModel: PagingLibraryViewModel<Library>
 
@@ -57,59 +60,10 @@ where Library.Element: LibraryElement, Library.Element: Poster {
     }
 
     @ContentBuilder
-    private var header: some View {
-        if group.environment.isHeaderButtonEnabled {
-            Button(action: routeToLibrary) {
-                if viewLayout.isLarge {
-                    HStack(spacing: 3) {
-                        headerTitle
-
-                        if isHeaderFocused {
-                            Image(systemName: "chevron.forward")
-                                .font(.title3)
-                                .foregroundStyle(.secondary)
-                                .transition(.opacity)
-                        }
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .backport
-                    .glassEffect(
-                        isHeaderFocused ? .regular : .identity,
-                        in: .capsule
-                    )
-                    .animation(.easeInOut(duration: 0.15), value: isHeaderFocused)
-                    .offset(x: -16)
-                } else {
-                    HStack(spacing: 3) {
-                        headerTitle
-
-                        Image(systemName: "chevron.forward")
-                            .font(.title3)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-            .foregroundStyle(.primary, .secondary)
-            .accessibilityAction(named: Text(L10n.openLibrary), routeToLibrary)
-            .if(viewLayout.isLarge) { $0.buttonStyle(HeaderButtonStyle()) }
-        } else {
-            headerTitle
-                .foregroundStyle(.primary)
-        }
-    }
-
-    @ContentBuilder
     private var sectionHeader: some View {
-        if group.environment.isHeaderButtonEnabled {
-            header
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .focusSection()
-                .focused($focusedSection, equals: .header)
-        } else {
-            header
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
+        headerTitle
+            .foregroundStyle(.primary)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ContentBuilder
@@ -119,9 +73,17 @@ where Library.Element: LibraryElement, Library.Element: Poster {
                 PosterHStack(
                     elements: viewModel.elements.elements,
                     displayType: group.posterDisplayType,
-                    size: group.posterSize
+                    size: group.posterSize,
+                    seeAll: group.environment.isHeaderButtonEnabled ? routeToLibrary : nil
                 ) { element, namespace in
-                    element.libraryDidSelectElement(router: router, in: namespace)
+                    if group.environment.playsItemsOnSelection,
+                       let item = (element as? ItemEntry)?.snapshot,
+                       item.isPlayable,
+                       let intent = item.getPlaybackIntent(userSession: nil) {
+                        playMedia(intent: intent)
+                    } else {
+                        element.libraryDidSelectElement(router: router, in: namespace)
+                    }
                 }
                 .withViewContext(.isThumb)
                 .focusSection()
@@ -139,6 +101,23 @@ where Library.Element: LibraryElement, Library.Element: Poster {
             )
             .accessibilityElement(children: .contain)
             .accessibilityLabel(group.displayTitle)
+            .onAppear { UXSignposts.poster.emitEvent("PosterRowVisible") }
+        } else if viewModel.state == .error {
+            ContentGroupSection {
+                StateContainer(phase: .failed(viewModel.error ?? ErrorMessage(L10n.unknownError)), retry: viewModel.refresh) {
+                    EmptyView()
+                } placeholder: {
+                    PosterRowSkeleton(isLandscape: group.posterDisplayType == .landscape)
+                }
+            } header: {
+                headerTitle.edgePadding(.horizontal)
+            }
+        } else if viewModel.state != .content {
+            StateContainer(phase: .loading, retry: viewModel.refresh) {
+                EmptyView()
+            } placeholder: {
+                PosterRowSkeleton(isLandscape: group.posterDisplayType == .landscape)
+            }
         }
     }
 }

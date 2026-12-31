@@ -135,16 +135,11 @@ struct BackportGlassEffectModifier<BackgroundShape: Shape>: ViewModifier {
                 shape
                     .fill(resolvedTint)
             } else {
-                #if os(tvOS)
                 shape
                     .fill(Material.ultraThinMaterial)
                     .background {
                         shape.fill(.white.opacity(0.2))
                     }
-                #else
-                shape
-                    .fill(.ultraThinMaterial)
-                #endif
             }
         }
     }

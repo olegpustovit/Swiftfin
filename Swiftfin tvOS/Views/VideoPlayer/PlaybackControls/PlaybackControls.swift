@@ -25,8 +25,8 @@ extension VideoPlayer {
         @Environment(MediaSession.self)
         var mediaSession
 
-        @EnvironmentObject
-        private var focusCoordinator: FocusCoordinator
+        @Environment(FocusCoordinator.self)
+        private var focusCoordinator
 
         @State
         var seekingPress: UIPress.PressType?
@@ -83,7 +83,7 @@ extension VideoPlayer {
                 viewState.jumpProgressObserver.reset()
             }
             .onReceive(
-                focusCoordinator.$focusedIDs
+                focusCoordinator.focusChanges
                     .map { $0.contains(ViewState.Focus.progress) }
                     .removeDuplicates()
                     .dropFirst()

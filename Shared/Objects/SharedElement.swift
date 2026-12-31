@@ -6,8 +6,15 @@
 // Copyright (c) 2026 Jellyfin & Jellyfin Contributors
 //
 
-import Combine
 import Foundation
+import Observation
+
+@MainActor
+@Observable
+private final class SharedHandleObservation {
+
+    var revision = 0
+}
 
 @MainActor
 protocol SharedHandle {
@@ -25,6 +32,7 @@ protocol SharedHandle {
 @propertyWrapper
 struct SharedElement<Handle: SharedHandle> {
 
+    private let observation = SharedHandleObservation()
     private nonisolated(unsafe) var handle: Handle
 
     init(wrappedValue: Handle.Value) {
@@ -32,41 +40,30 @@ struct SharedElement<Handle: SharedHandle> {
     }
 
     var wrappedValue: Handle.Value {
-        get { handle.snapshot }
-        set { handle = Handle.resolve(newValue) }
-    }
-
-    var projectedValue: Handle {
-        get { handle }
-        set { handle = newValue }
-    }
-
-    static subscript<Owner: ObservableObject>(
-        _enclosingInstance owner: Owner,
-        projected projectedKeyPath: ReferenceWritableKeyPath<Owner, Handle>,
-        storage storageKeyPath: ReferenceWritableKeyPath<Owner, Self>
-    ) -> Handle {
-        get { owner[keyPath: storageKeyPath].projectedValue }
-        set {
-            (owner.objectWillChange as? ObservableObjectPublisher)?.send()
-            owner[keyPath: storageKeyPath].projectedValue = newValue
+        get { _ = observation.revision
+            return handle.snapshot
+        }
+        set { handle = Handle.resolve(newValue)
+            observation.revision &+= 1
         }
     }
 
-    static subscript<Owner: ObservableObject>(
-        _enclosingInstance owner: Owner,
-        wrapped wrappedKeyPath: ReferenceWritableKeyPath<Owner, Handle.Value>,
-        storage storageKeyPath: ReferenceWritableKeyPath<Owner, Self>
-    ) -> Handle.Value {
-        get { owner[keyPath: storageKeyPath].wrappedValue }
-        set {
-            (owner.objectWillChange as? ObservableObjectPublisher)?.send()
-            owner[keyPath: storageKeyPath].wrappedValue = newValue
+    var projectedValue: Handle {
+        get { _ = observation.revision
+            return handle
+        }
+        set { handle = newValue
+            observation.revision &+= 1
         }
     }
 }
 
-extension SharedElement: Equatable where Handle: Equatable {}
+extension SharedElement: Equatable where Handle: Equatable {
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.handle == rhs.handle
+    }
+}
 
 extension SharedElement: Hashable where Handle: Hashable {
 
@@ -79,6 +76,7 @@ extension SharedElement: Hashable where Handle: Hashable {
 @propertyWrapper
 struct OptionalSharedElement<Handle: SharedHandle> {
 
+    private let observation = SharedHandleObservation()
     private var handle: Handle?
 
     init(wrappedValue: Handle.Value?) {
@@ -86,36 +84,20 @@ struct OptionalSharedElement<Handle: SharedHandle> {
     }
 
     var wrappedValue: Handle.Value? {
-        get { handle?.value }
-        set { handle = newValue.map { Handle.resolve($0) } }
-    }
-
-    var projectedValue: Handle? {
-        get { handle }
-        set { handle = newValue }
-    }
-
-    static subscript<Owner: ObservableObject>(
-        _enclosingInstance owner: Owner,
-        projected projectedKeyPath: ReferenceWritableKeyPath<Owner, Handle?>,
-        storage storageKeyPath: ReferenceWritableKeyPath<Owner, Self>
-    ) -> Handle? {
-        get { owner[keyPath: storageKeyPath].projectedValue }
-        set {
-            (owner.objectWillChange as? ObservableObjectPublisher)?.send()
-            owner[keyPath: storageKeyPath].projectedValue = newValue
+        get { _ = observation.revision
+            return handle?.value
+        }
+        set { handle = newValue.map { Handle.resolve($0) }
+            observation.revision &+= 1
         }
     }
 
-    static subscript<Owner: ObservableObject>(
-        _enclosingInstance owner: Owner,
-        wrapped wrappedKeyPath: ReferenceWritableKeyPath<Owner, Handle.Value?>,
-        storage storageKeyPath: ReferenceWritableKeyPath<Owner, Self>
-    ) -> Handle.Value? {
-        get { owner[keyPath: storageKeyPath].wrappedValue }
-        set {
-            (owner.objectWillChange as? ObservableObjectPublisher)?.send()
-            owner[keyPath: storageKeyPath].wrappedValue = newValue
+    var projectedValue: Handle? {
+        get { _ = observation.revision
+            return handle
+        }
+        set { handle = newValue
+            observation.revision &+= 1
         }
     }
 }
@@ -124,6 +106,7 @@ struct OptionalSharedElement<Handle: SharedHandle> {
 @propertyWrapper
 struct SharedCollection<Handle: SharedHandle> {
 
+    private let observation = SharedHandleObservation()
     private nonisolated(unsafe) var handles: [Handle]
 
     init(wrappedValue: [Handle.Value]) {
@@ -131,24 +114,21 @@ struct SharedCollection<Handle: SharedHandle> {
     }
 
     var wrappedValue: [Handle.Value] {
-        get { handles.compactMap(\.value) }
-        set { handles = newValue.map { Handle.resolve($0) } }
-    }
-
-    static subscript<Owner: ObservableObject>(
-        _enclosingInstance owner: Owner,
-        wrapped wrappedKeyPath: ReferenceWritableKeyPath<Owner, [Handle.Value]>,
-        storage storageKeyPath: ReferenceWritableKeyPath<Owner, Self>
-    ) -> [Handle.Value] {
-        get { owner[keyPath: storageKeyPath].wrappedValue }
-        set {
-            (owner.objectWillChange as? ObservableObjectPublisher)?.send()
-            owner[keyPath: storageKeyPath].wrappedValue = newValue
+        get { _ = observation.revision
+            return handles.compactMap(\.value)
+        }
+        set { handles = newValue.map { Handle.resolve($0) }
+            observation.revision &+= 1
         }
     }
 }
 
-extension SharedCollection: Equatable where Handle: Equatable {}
+extension SharedCollection: Equatable where Handle: Equatable {
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.handles == rhs.handles
+    }
+}
 
 extension SharedCollection: Hashable where Handle: Hashable {
 

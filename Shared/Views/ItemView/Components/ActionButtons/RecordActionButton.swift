@@ -13,8 +13,8 @@ extension ItemActionButtons {
 
     struct Record: View {
 
-        @EnvironmentObject
-        private var provider: ItemContentGroupProvider
+        @Environment(ItemContentGroupProvider.self)
+        private var provider
 
         @ContentBuilder
         var body: some View {
@@ -36,11 +36,11 @@ extension ItemActionButtons.Record {
         @Router
         private var router
 
-        @StateObject
+        @LazyState
         private var viewModel: RecordingTimerViewModel
 
         init(item: BaseItemDto) {
-            self._viewModel = StateObject(wrappedValue: RecordingTimerViewModel(item: item))
+            self._viewModel = LazyState(wrappedValue: RecordingTimerViewModel(item: item))
         }
 
         private var isSeries: Bool {
@@ -130,7 +130,7 @@ extension ItemActionButtons.Record {
             .onReceive(Notifications[.recordingTimersDidChange].publisher) {
                 viewModel.refresh()
             }
-            .errorMessage($viewModel.error)
+            .actionErrors(viewModel.core.errorPublisher)
         }
     }
 }

@@ -58,6 +58,6 @@ struct SeasonLibrary: BaseItemKindLibrary {
         let request = Paths.getSeasons(seriesID: seriesID, parameters: parameters)
         let response = try await pageState.userSession.client.send(request)
 
-        return try pageState.items(from: response)
+        return try await pageState.items(from: response)
     }
 }

@@ -109,23 +109,7 @@ extension View {
         _ error: Binding<Error?>,
         dismissAction: @escaping () -> Void = {}
     ) -> some View {
-        alert(
-            Text(L10n.error),
-            isPresented: .constant(error.wrappedValue != nil),
-            presenting: error.wrappedValue
-        ) { _ in
-            Button(L10n.dismiss, role: .cancel) {
-                error.wrappedValue = nil
-                dismissAction()
-            }
-        } message: { error in
-            Text(error.localizedDescription)
-        }
-        .onChange(of: error.wrappedValue != nil) {
-            guard error.wrappedValue != nil else { return }
-
-            UIDevice.feedback(.error)
-        }
+        modifier(BindingErrorToastModifier(error: error, dismissAction: dismissAction))
     }
 
     @ContentBuilder

@@ -13,6 +13,9 @@ import SwiftUI
 
 struct PagingLibraryView<Library: PagingLibrary>: View where Library.Element: LibraryElement {
 
+    @Environment(\.accessibilityReduceMotion)
+    private var reduceMotion
+
     private enum Focus: String {
 
         case firstElement = "pagingLibrary-firstElement"
@@ -39,10 +42,10 @@ struct PagingLibraryView<Library: PagingLibrary>: View where Library.Element: Li
 
     @State
     private var gridProxy = CollectionVGridProxy()
-    @State
+    @LazyState
     private var viewModel: PagingLibraryViewModel<Library>
 
-    @StateObject
+    @LazyState
     private var focusCoordinator = FocusCoordinator(waitingFor: Focus.firstElement.rawValue)
 
     @StoredValue
@@ -84,24 +87,14 @@ struct PagingLibraryView<Library: PagingLibrary>: View where Library.Element: Li
     init(library: Library, displayTitle: String? = nil) {
         self.displayTitle = displayTitle
         self._parentLibraryStyle = StoredValue(.User.libraryStyle(id: library.parent.pagingLibraryID))
-        self._viewModel = State(initialValue: PagingLibraryViewModel(library: library))
+        self._viewModel = LazyState(wrappedValue: PagingLibraryViewModel(library: library))
     }
 
     private func contentInsets(for frame: GeometryProxy) -> EdgeInsets {
-        #if os(tvOS)
         // When the header is hidden, the grid accounts for the top safe area.
         var insets = frame.safeAreaInsets
         insets.top = isTabRoot ? max(insets.top, frameForParentView[.tabView]?.safeAreaInsets.top ?? 0) : 0
         return insets + viewLayout.itemSpacing
-        #else
-        let horizontalSpacing = libraryStyle.displayType == .list ? 0 : viewLayout.itemSpacing
-        return EdgeInsets(
-            top: frame.safeAreaInsets.top + viewLayout.itemSpacing,
-            leading: horizontalSpacing,
-            bottom: frame.safeAreaInsets.bottom + viewLayout.itemSpacing,
-            trailing: horizontalSpacing
-        )
-        #endif
     }
 
     @ContentBuilder
@@ -117,46 +110,38 @@ struct PagingLibraryView<Library: PagingLibrary>: View where Library.Element: Li
                 )
             ) { element in
                 element.makeBody(libraryStyle: libraryStyle)
-                    #if os(tvOS)
-                        .if(element.id == viewModel.displayedElements.first?.id) { view in
-                            view
-                                .coordinatedFocus(Focus.firstElement.rawValue)
-                                .environmentObject(focusCoordinator)
-                        }
-                    #endif
-            }
-            #if os(tvOS)
-            .header(isVisible: !isTabRoot) {
-                    Text(displayTitle ?? viewModel.library.parent.displayTitle)
-                        .font(.largeTitle)
-                        .fontWeight(.bold)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.leading, contentInsets(for: geometry).leading)
-                        .padding(.trailing, contentInsets(for: geometry).trailing)
-                        .padding(
-                            .top,
-                            max(geometry.safeAreaInsets.top, frameForParentView[.tabView]?.safeAreaInsets.top ?? 0) + viewLayout.itemSpacing
-                        )
-                        .accessibilityAddTraits(.isHeader)
-                }
-            #endif
-                .onReachedBottomEdge(offset: .offset(300)) {
-                    if viewModel.isSearchActive {
-                        viewModel.getNextSearchPage()
-                    } else {
-                        viewModel.getNextPage()
+                    .if(element.id == viewModel.displayedElements.first?.id) { view in
+                        view
+                            .coordinatedFocus(Focus.firstElement.rawValue)
+                            .environment(focusCoordinator)
                     }
+            }
+            .header(isVisible: !isTabRoot) {
+                Text(displayTitle ?? viewModel.library.parent.displayTitle)
+                    .font(.largeTitle)
+                    .fontWeight(.bold)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, contentInsets(for: geometry).leading)
+                    .padding(.trailing, contentInsets(for: geometry).trailing)
+                    .padding(
+                        .top,
+                        max(geometry.safeAreaInsets.top, frameForParentView[.tabView]?.safeAreaInsets.top ?? 0) + viewLayout.itemSpacing
+                    )
+                    .accessibilityAddTraits(.isHeader)
+            }
+            .onReachedBottomEdge(offset: .offset(300)) {
+                if viewModel.isSearchActive {
+                    viewModel.getNextSearchPage()
+                } else {
+                    viewModel.getNextPage()
+                }
             }
             .proxy(gridProxy)
             .onRefresh {
                 await viewModel.background.refresh()
             }
             .contentInsetAdjustmentBehavior(.never)
-            #if os(tvOS)
             .ignoresSafeArea()
-            #else
-            .ignoresSafeArea(edges: .vertical)
-            #endif
         }
         .scrollIndicators(.hidden)
         .withViewContext(.isListRowSeparatorVisible)
@@ -189,111 +174,117 @@ struct PagingLibraryView<Library: PagingLibrary>: View where Library.Element: Li
         }
     }
 
+    private var phase: ViewPhase {
+        if viewModel.displayedElements.isNotEmpty {
+            return .content
+        }
+        if viewModel.isSearchActive, viewModel.background.is(.searching) {
+            return .loading
+        }
+        switch viewModel.state {
+        case .initial, .refreshing: return .loading
+        case .content: return .empty
+        case .error: return .failed(viewModel.error ?? ErrorMessage(L10n.unknownError))
+        }
+    }
+
     @ContentBuilder
     private var libraryContent: some View {
         viewModel.library.makeLibraryBody(viewModel: viewModel) {
-            ZStack {
-                switch viewModel.state {
-                case .initial, .refreshing:
-                    ProgressView()
-                        #if os(tvOS)
-                            .coordinatedFocus(.placeholder)
-                        #endif
-
-                case .content:
-                    if viewModel.isSearchActive, viewModel.background.is(.searching) {
-                        ProgressView()
-                    } else if viewModel.displayedElements.isEmpty {
-                        ContentUnavailableView(
-                            viewModel.isSearchActive ? L10n.noResults.localizedCapitalized : L10n.noItems.localizedCapitalized,
-                            systemImage: viewModel.isSearchActive ? "magnifyingglass" : "rectangle.on.rectangle.slash"
-                        )
-                        .focusable()
-                        #if os(tvOS)
-                        .coordinatedFocus(.fallback)
-                        #endif
-                    } else {
-                        elementsView
-                    }
-
-                case .error:
-                    viewModel.error.map(ErrorView.init)
-                        #if os(tvOS)
-                            .coordinatedFocus(.fallback)
-                        #endif
-                }
+            StateContainer(phase: phase, retry: viewModel.refresh) {
+                elementsView
+            } placeholder: {
+                ScreenSkeleton()
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
     @ContentBuilder
-    var body: some View {
-        Group {
-            #if os(tvOS)
-            libraryContent
-            #else
-            GeometryReader { geometry in
-                let safeArea = frameForParentView[.navigationStack]?.safeAreaInsets ?? geometry.safeAreaInsets
-                let horizontalInsets = EdgeInsets(
-                    top: 0,
-                    leading: safeArea.leading,
-                    bottom: 0,
-                    trailing: safeArea.trailing
-                )
+    private var libraryControls: some View {
+        HStack(spacing: 24) {
+            if let library = viewModel.library as? ItemLibrary {
+                Button(L10n.sort, systemImage: "arrow.up.arrow.down") {
+                    router.route(to: .filter(type: .sortBy, viewModel: library.filterViewModel))
+                }
+                .accessibilityIdentifier("librarySort")
+                Menu(L10n.filters, systemImage: "line.3.horizontal.decrease") {
+                    ForEach(library.filterViewModel.availableFilterTypes(from: ItemFilterType.allCases).filter { $0 != .sortBy }) { type in
+                        Button(type.displayTitle, systemImage: type.systemImage) {
+                            router.route(to: .filter(type: type, viewModel: library.filterViewModel))
+                        }
+                    }
+                    viewModel.library.makeMenuContent(environment: $viewModel.environment)
+                }
+                .accessibilityIdentifier("libraryFilter")
+            }
+            if isLibraryStyleSectionVisible {
+                Menu(L10n.layout, systemImage: "square.grid.2x2") {
+                    LibraryStyleSection(
+                        libraryStyle: storedLibraryStyleBinding,
+                        options: libraryStyleOptions,
+                        canAdjustListColumns: viewLayout.canAdjustLibraryListColumns
+                    )
+                }
+                .accessibilityIdentifier("libraryLayout")
+            }
+            if let parent = viewModel.library.parent as? BaseItemDto {
+                ShuffleButton(item: parent)
+                    .accessibilityIdentifier("libraryShuffle")
+            }
+        }
+        .buttonBorderShape(.capsule)
+        .padding(.horizontal, viewLayout.edgePadding)
+        .padding(.vertical, 16)
+        .focusSection()
+    }
 
-                libraryContent
-                    .layoutContainer(size: CGSize(
-                        width: max(0, geometry.size.width - horizontalInsets.leading - horizontalInsets.trailing),
-                        height: geometry.size.height
-                    ))
-                    .padding(horizontalInsets)
-                    .frame(width: geometry.size.width, height: geometry.size.height)
-                    .animation(.smooth(duration: 0.35), value: horizontalInsets)
+    @ContentBuilder
+    var body: some View {
+        libraryContent
+            .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: viewModel.background.is(.gettingNextPage))
+            .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: viewModel.background.is(.searching))
+            .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: viewModel.elements)
+            .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: viewModel.searchElements)
+            .navigationTitle(displayTitle ?? viewModel.library.parent.displayTitle)
+            .safeAreaInset(edge: .top, alignment: .leading) { libraryControls }
+            .errorAlert(viewModel.events)
+            .toolbarVisibility(.hidden, for: .navigationBar)
+            .onChange(of: viewModel.environment) {
+                viewModel.refreshForEnvironmentChange()
             }
-            .ignoresSafeArea(.container, edges: .horizontal)
-            #endif
-        }
-        .animation(.linear(duration: 0.2), value: viewModel.background.is(.gettingNextPage))
-        .animation(.linear(duration: 0.2), value: viewModel.background.is(.searching))
-        .animation(.linear(duration: 0.2), value: viewModel.elements)
-        .animation(.linear(duration: 0.2), value: viewModel.searchElements)
-        .navigationTitle(displayTitle ?? viewModel.library.parent.displayTitle)
-        .errorAlert(viewModel.events)
-        #if os(tvOS)
-        .toolbarVisibility(.hidden, for: .navigationBar)
-        #else
-        .toolbarTitleDisplayMode(router.isRootOfPath ? .inlineLarge : .inline)
-        #endif
-        .onChange(of: viewModel.environment) {
-            viewModel.refreshForEnvironmentChange()
-        }
-        .onChange(of: libraryStyle) {
-            gridProxy.redraw()
-        }
-        .onReceive(viewModel.events) { event in
-            if case let .gotRandomItem(element) = event {
-                element.libraryDidSelectElement(router: router, in: namespace)
+            .onChange(of: libraryStyle) {
+                gridProxy.redraw()
             }
-        }
-        .onFirstAppear {
-            viewModel.refresh()
-        }
-        #if os(tvOS)
-        .environmentObject(focusCoordinator)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                if let parent = viewModel.library.parent as? BaseItemDto {
-                    ShuffleButton(item: parent)
+            .onChange(of: viewModel.state) { _, state in
+                if state == .error || (state == .content && viewModel.displayedElements.isEmpty) {
+                    focusCoordinator.resolveInitialFocus()
                 }
             }
-        }
-        #else
-        .navigationBarMenuButton(
-            isLoading: viewModel.background.is(.gettingNextPage) || viewModel.background.is(.gettingNextSearchPage)
-        ) {
-            menuContent
-        }
-        #endif
+            .onReceive(viewModel.events) { event in
+                if case let .gotRandomItem(element) = event {
+                    element.libraryDidSelectElement(router: router, in: namespace)
+                }
+            }
+            .onFirstAppear {
+                viewModel.refresh()
+            }
+            .environment(focusCoordinator)
+            .overlay(alignment: .topLeading) {
+                #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("-libraryDiagnostics") {
+                    AccessibilityDiagnosticView(identifier: "libraryDiagnostics", value: viewModel.pagingDiagnostics)
+                        .frame(width: 1, height: 1)
+                        .allowsHitTesting(false)
+                }
+                #endif
+            }
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    if let parent = viewModel.library.parent as? BaseItemDto {
+                        ShuffleButton(item: parent)
+                    }
+                }
+            }
     }
 }

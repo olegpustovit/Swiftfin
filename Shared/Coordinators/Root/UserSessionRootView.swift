@@ -12,10 +12,10 @@ import SwiftUI
 
 struct UserSessionRootView: View {
 
-    @Environment(\.localUserAuthenticationAction)
-    private var authenticationAction
+    @Environment(\.accessibilityReduceMotion)
+    private var reduceMotion
 
-    @InjectedObject(\.userSessionManager)
+    @Injected(\.userSessionManager)
     private var userSessionManager
 
     @ContentBuilder
@@ -23,7 +23,9 @@ struct UserSessionRootView: View {
         ZStack {
             switch userSessionManager.state {
             case .initial:
-                ProgressView()
+                StateContainer(phase: .loading, retry: {}) {
+                    EmptyView()
+                } placeholder: { ScreenSkeleton() }
 
             case .signedOut:
                 NavigationInjectionView(coordinator: .init()) {
@@ -34,22 +36,11 @@ struct UserSessionRootView: View {
                 PosterPreferencesEnvironment {
                     MainTabView()
                 }
-                .id(userSessionManager.currentSession.map(ObjectIdentifier.init))
             }
         }
-        .animation(.linear(duration: 0.1), value: userSessionManager.state)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: userSessionManager.state)
         .task {
             await userSessionManager.start()
-        }
-        .onOpenURL { url in
-            guard let authenticationAction else { return }
-
-            Task {
-                await userSessionManager.handleOpenURL(
-                    url,
-                    authenticationAction: authenticationAction
-                )
-            }
         }
     }
 }

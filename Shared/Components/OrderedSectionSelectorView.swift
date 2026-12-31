@@ -13,8 +13,8 @@ struct OrderedSectionSelectorView<Element: Displayable & Hashable>: View {
     @Environment(\.editMode)
     private var editMode
 
-    @StateObject
-    private var selection: PublishedBox<[Element]>
+    @LazyState
+    private var selection: ObservableValueBox<[Element]>
 
     private let data: [Element]
     private let removable: [Element]
@@ -26,7 +26,7 @@ struct OrderedSectionSelectorView<Element: Displayable & Hashable>: View {
         sources: [Element],
         removable: [Element]? = nil
     ) {
-        self._selection = StateObject(wrappedValue: PublishedBox(source: selection))
+        self._selection = LazyState(wrappedValue: ObservableValueBox(source: selection))
         self.data = sources
         self.removable = removable ?? sources
         self.systemImage = systemImage
@@ -56,11 +56,6 @@ struct OrderedSectionSelectorView<Element: Displayable & Hashable>: View {
         Button(isReordering ? L10n.done : L10n.edit) {
             editMode?.wrappedValue = isReordering ? .inactive : .active
         }
-        #if os(iOS)
-        .backport
-            .buttonStyle(.glass)
-            .controlSize(.small)
-        #endif
     }
 
     @ContentBuilder

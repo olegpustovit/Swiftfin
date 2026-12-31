@@ -23,18 +23,7 @@ extension SelectUserView {
 
         @ContentBuilder
         var body: some View {
-            #if os(iOS)
-            ScrollView {
-                content
-                    .edgePadding(.vertical)
-                    .frame(maxWidth: .infinity)
-            }
-            .defaultScrollAnchor(.center, for: .alignment)
-            .scrollBounceBehavior(.basedOnSize)
-            .edgePadding(.horizontal)
-            #else
             content
-            #endif
         }
 
         @ContentBuilder
@@ -56,12 +45,7 @@ extension SelectUserView {
                 .backport
                 .buttonStyle(.glassProminent.shadow(false))
                 .tint(theme.accentColor)
-                #if os(iOS)
-                .controlSize(.large)
-                .frame(minHeight: viewLayout.controlHeight)
-                #else
                 .frame(height: viewLayout.controlHeight)
-                #endif
             }
             .frame(maxWidth: viewLayout.value(standard: viewLayout.isAccessibilitySize ? 400 : 250, large: 400))
         }

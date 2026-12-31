@@ -287,7 +287,7 @@ final class PlaybackInformationProvider {
 
         Container.shared
             .userSessionManager()
-            .$currentSession
+            .sessionChanges
             .map { session -> AnyPublisher<[SessionInfoDto], Never> in
                 session?.serverSocketManager.sessions() ?? Combine.Empty<[SessionInfoDto], Never>().eraseToAnyPublisher()
             }

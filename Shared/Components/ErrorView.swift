@@ -74,9 +74,6 @@ struct ErrorView<ErrorType: Error>: View {
                 .backport
                 .buttonStyle(.glassProminent.shadow(false))
                 .tint(theme.accentColor)
-                #if os(iOS)
-                .controlSize(.large)
-                #endif
                 .frame(minHeight: viewLayout.controlHeight)
                 .frame(maxWidth: viewLayout.value(standard: 300, large: 600))
             }

@@ -41,6 +41,6 @@ struct SimilarItemsLibrary: MediaLibrary {
         )
         let response = try await pageState.userSession.client.send(request)
 
-        return try pageState.items(from: response)
+        return try await pageState.items(from: response)
     }
 }

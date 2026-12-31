@@ -7,13 +7,14 @@
 //
 
 import Combine
+import Observation
 import SwiftUI
 
 @propertyWrapper
 struct Toaster: DynamicProperty {
 
-    @EnvironmentObject
-    private var toastProxy: ToastProxy
+    @Environment(ToastProxy.self)
+    private var toastProxy
 
     var wrappedValue: ToastProxy {
         toastProxy
@@ -21,13 +22,13 @@ struct Toaster: DynamicProperty {
 }
 
 @MainActor
-class ToastProxy: ObservableObject {
+@Observable
+class ToastProxy {
 
-    @Published
     var isPresenting: Bool = false
-    @Published
-    private(set) var systemName: String? = nil
-    @Published
+
+    private(set) var systemName: String?
+
     private(set) var title: Text = Text(String.empty)
 
     private let pokeTimer = PokeIntervalTimer(defaultInterval: 2)

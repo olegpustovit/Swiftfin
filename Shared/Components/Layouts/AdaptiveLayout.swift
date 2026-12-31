@@ -16,11 +16,7 @@ struct ViewLayout: Equatable {
         case large
 
         static var current: Self {
-            #if os(tvOS)
             .large
-            #else
-            .standard
-            #endif
         }
     }
 

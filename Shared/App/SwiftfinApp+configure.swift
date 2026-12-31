@@ -38,7 +38,6 @@ extension SwiftfinApp {
         // Nuke
 
         ImageCache.shared.costLimit = 1024 * 1024 * 200 // 200 MB
-        ImageCache.shared.ttl = 300 // 5 min
 
         ImageDecoderRegistry.shared.register { context in
             guard let mimeType = context.urlResponse?.mimeType else { return nil }

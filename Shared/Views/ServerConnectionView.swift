@@ -14,7 +14,7 @@ struct ServerConnectionView: View {
     @Default(.Experimental.serverConnectionAutoSwitch)
     private var isAutoSwitchFeatureEnabled
 
-    @ObservedObject
+    @Bindable
     var viewModel: ServerConnectionViewModel
 
     @Router
@@ -124,11 +124,6 @@ struct ServerConnectionView: View {
                 Button(isEditing ? L10n.done : L10n.edit) {
                     editMode = isEditing ? .inactive : .active
                 }
-                #if os(iOS)
-                .backport
-                    .buttonStyle(.glass)
-                    .controlSize(.small)
-                #endif
             }
         }
     }

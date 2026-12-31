@@ -11,6 +11,16 @@ import SwiftUI
 
 struct SearchView: View {
 
+    @Environment(\.accessibilityReduceMotion)
+    private var reduceMotion
+
+    @Router
+    private var router
+    @Toaster
+    private var toast
+    @StoredValue(.User.recentSearches)
+    private var recentSearches
+
     @AdaptiveLayout
     private var viewLayout
 
@@ -20,15 +30,13 @@ struct SearchView: View {
     @FocusState
     private var isSearchFocused: Bool
 
-    #if os(tvOS)
     @FocusState
     private var focusedFilter: FilterTrack.FocusTarget?
-    #endif
 
-    @State
+    @LazyState
     private var viewModel = SearchViewModel()
 
-    @StateObject
+    @LazyState
     private var focusCoordinator: FocusCoordinator = .init()
 
     @TabItemSelected
@@ -36,25 +44,36 @@ struct SearchView: View {
 
     @ContentBuilder
     private var suggestionsView: some View {
-        VStack(spacing: 20) {
-            ForEach(viewModel.suggestions) { item in
-                Button(item.displayTitle) {
-                    viewModel.query = item.displayTitle
+        VStack(alignment: .leading, spacing: 28) {
+            if recentSearches.isNotEmpty {
+                Text(L10n.recentSearches).font(.title3.bold()).edgePadding(.horizontal)
+                ScrollView(.horizontal) {
+                    HStack(spacing: 20) {
+                        ForEach(recentSearches, id: \.self) { query in
+                            Button(query) { viewModel.query = query }
+                        }
+                    }
+                    .edgePadding(.horizontal)
                 }
-                #if os(tvOS)
-                .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
-                #endif
+            }
+            Text(L10n.trending).font(.title3.bold()).edgePadding(.horizontal)
+            PosterHStack(elements: viewModel.suggestions, displayType: .portrait, size: .small) { item, namespace in
+                rememberSearch()
+                router.route(to: .item(item: item), in: namespace)
             }
         }
-        .multilineTextAlignment(.center)
+    }
+
+    private func rememberSearch() {
+        guard let query = viewModel.query.nilIfBlank else { return }
+
+        recentSearches = Array(([query] + recentSearches.filter { $0 != query }).prefix(10))
     }
 
     @ContentBuilder
     private var contentView: some View {
         ScrollView {
             VStack(spacing: 0) {
-                #if os(tvOS)
                 if enabledDrawerFilters.isNotEmpty {
                     let availableTypes = viewModel.filterViewModel.availableFilterTypes(from: enabledDrawerFilters)
 
@@ -74,12 +93,24 @@ struct SearchView: View {
                     .edgePadding(.horizontal)
                     .padding(.vertical, viewLayout.itemSpacing)
                 }
-                #endif
 
                 Group {
                     if viewModel.canSearch {
                         if viewModel.isEmpty {
-                            Text(L10n.noResults)
+                            if viewModel.state == .error {
+                                StateContainer(
+                                    phase: .failed(viewModel.error ?? ErrorMessage(L10n.unknownError)),
+                                    retry: { viewModel.search(filters: viewModel.filterViewModel.currentFilters) }
+                                ) {
+                                    EmptyView()
+                                } placeholder: { PosterRowSkeleton() }
+                            } else if viewModel.state == .searching {
+                                StateContainer(phase: .loading, retry: {}) {
+                                    EmptyView()
+                                } placeholder: { PosterRowSkeleton() }
+                            } else {
+                                ContentUnavailableView.search(text: viewModel.query)
+                            }
                         } else {
                             ContentGroupVStack(
                                 groups: viewModel.itemContentGroupViewModel.groups
@@ -103,17 +134,17 @@ struct SearchView: View {
         ZStack {
             switch viewModel.state {
             case .error:
-                viewModel.error.map(ErrorView.init)
+                contentView
 
             case .initial:
                 contentView
 
             case .searching:
-                ProgressView()
+                contentView
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .animation(.linear(duration: 0.2), value: viewModel.state)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: viewModel.state)
         .ignoresSafeArea(.keyboard)
         .navigationTitle(L10n.search)
         .toolbarTitleDisplayMode(.inline)
@@ -130,15 +161,13 @@ struct SearchView: View {
             prompt: L10n.search
         )
         .searchFocused($isSearchFocused)
-        .environmentObject(focusCoordinator)
-        #if os(tvOS)
+        .onSubmit(of: .search) { rememberSearch() }
+        .onChange(of: viewModel.state) { _, state in
+            if state == .error, let error = viewModel.error {
+                toast.present(error.localizedDescription, systemName: "exclamationmark.triangle")
+            }
+        }
+        .environment(focusCoordinator)
         .modifier(SearchSafeAreaModifier())
-        #endif
-        #if os(iOS)
-        .navigationBarFilterDrawer(
-            viewModel: viewModel.filterViewModel,
-            types: enabledDrawerFilters
-        )
-        #endif
     }
 }

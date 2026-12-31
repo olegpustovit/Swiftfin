@@ -79,13 +79,9 @@ where Value.RawValue: Equatable {
 
     @ContentBuilder
     private var content: some View {
-        #if os(tvOS)
         ListRowMenu(title, subtitle: Text(selection.wrappedValue.displayTitle)) {
             picker
         }
-        #else
-        picker
-        #endif
     }
 
     @ContentBuilder

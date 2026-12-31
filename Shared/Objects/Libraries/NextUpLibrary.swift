@@ -12,6 +12,8 @@ import JellyfinAPI
 
 struct NextUpLibrary: BaseItemKindLibrary {
 
+    let defersRefreshDuringPlayback = true
+
     struct Environment: WithDefaultValue {
 
         var enableRewatching: Bool
@@ -48,6 +50,6 @@ struct NextUpLibrary: BaseItemKindLibrary {
         let request = Paths.getNextUp(parameters: parameters)
         let response = try await pageState.userSession.client.send(request)
 
-        return try pageState.items(from: response)
+        return try await pageState.items(from: response)
     }
 }

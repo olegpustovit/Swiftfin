@@ -66,7 +66,13 @@ extension UserDto: @retroactive Defaults.Serializable {}
 extension UserDto: Storable {}
 extension UserState: Defaults.Serializable {}
 extension UserState: Storable {}
+struct EpisodeTrackPreference: Storable {
+
+    var choice: MediaPlaybackContinuation?
+}
+
 extension Array: Storable where Element: Storable {}
+extension Set: Storable where Element: Storable {}
 extension Bool: Storable {}
 extension Int: Storable {}
 extension String: Storable {}
@@ -74,6 +80,18 @@ extension String: Storable {}
 extension StoredValues.Keys {
 
     enum User {
+
+        static var hiddenUpNextIDs: Key<Set<String>> {
+            CurrentUserKey(field: "homeHiddenUpNextIDs", default: [])
+        }
+
+        static var recentSearches: Key<[String]> {
+            CurrentUserKey(field: "recentSearchQueries", default: [])
+        }
+
+        static func episodeTracks(userID: String, serverID: String, seriesID: String) -> Key<EpisodeTrackPreference> {
+            UserKey(ownerID: userID, field: "episodeTracks-\(serverID)-\(seriesID)", default: .init())
+        }
 
         static var users: Key<[UserState]> {
             Key(

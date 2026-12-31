@@ -68,11 +68,6 @@ extension VideoPlayer.PlaybackControls {
             content
                 .font(.system(size: viewLayout.isLarge ? 30 : 24, weight: .semibold))
                 .menuStyle(OverlayMenuStyle())
-                #if os(iOS)
-                .background {
-                    EmptyHitTestView()
-                }
-                #endif
         }
     }
 }

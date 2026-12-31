@@ -22,7 +22,7 @@ struct SearchContentGroupProvider: ContentGroupProvider {
     }
 
     let displayTitle: String = L10n.search
-    let id: String = UUID().uuidString
+    let id: String = "search.results"
 
     var environment: Environment = .default
 

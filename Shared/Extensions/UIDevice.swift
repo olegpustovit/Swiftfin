@@ -27,7 +27,6 @@ extension UIDevice {
     }
 
     static let supportsLiquidGlass: Bool = {
-        #if os(tvOS)
         var systemInfo = utsname()
         uname(&systemInfo)
         let model = withUnsafeBytes(of: systemInfo.machine) { buffer in
@@ -37,36 +36,17 @@ extension UIDevice {
         // - https://support.apple.com/en-us/106336
         // - See tvOS 26, footnote 2
         return !["AppleTV5,3", "AppleTV6,2"].contains(model)
-        #else
-        if #available(iOS 26.0, *) {
-            return true
-        } else {
-            return false
-        }
-        #endif
     }()
 
     static var platform: String {
-        #if os(tvOS)
         L10n.tvOS
-        #else
-        if UIDevice.isPad {
-            L10n.iPadOS
-        } else {
-            L10n.iOS
-        }
-        #endif
     }
 
     /// - Important: Does nothing on non-iOS platforms.
     ///
     /// - Note: For real-time interactions, manually manage a
     ///         `UIImpactFeedbackGenerator` with `prepare()`.
-    static func feedback(_ type: UINotificationFeedbackGenerator.FeedbackType) {
-        #if os(iOS)
-        UINotificationFeedbackGenerator().notificationOccurred(type)
-        #endif
-    }
+    static func feedback(_ type: UINotificationFeedbackGenerator.FeedbackType) {}
 
     // TODO: make more custom feedback types with Core Haptics
     //       - soft with intensity
@@ -74,14 +54,9 @@ extension UIDevice {
     ///
     /// - Note: For real-time interactions, manually manage a
     ///         `UIImpactFeedbackGenerator` with `prepare()`.
-    static func impact(_ type: UIImpactFeedbackGenerator.FeedbackStyle) {
-        #if os(iOS)
-        UIImpactFeedbackGenerator(style: type).impactOccurred()
-        #endif
-    }
+    static func impact(_ type: UIImpactFeedbackGenerator.FeedbackStyle) {}
 }
 
-#if os(tvOS)
 enum UINotificationFeedbackGenerator {
 
     enum FeedbackType {
@@ -101,4 +76,3 @@ enum UIImpactFeedbackGenerator {
         case heavy
     }
 }
-#endif

@@ -27,6 +27,7 @@ final class ItemStore {
         case deleted(String)
         /// Signals that collection membership or ordering may have changed
         case libraryChanged
+        case playbackStopped(itemID: String, next: ItemEntry?)
         case invalidated
     }
 
@@ -56,6 +57,7 @@ final class ItemStore {
     }
 
     private(set) var isActive = true
+    private(set) var isPlaybackActive = false
     private var revision: UInt64 = 0
     private var records: [String: WeakBox<ItemRecord>] = [:]
     // Deleted IDs stay blocked even after their weak records are released
@@ -121,7 +123,7 @@ final class ItemStore {
            let value = patch.value.currentProgram,
            let object = patch.program,
            value.id != id {
-            program = try merge(ItemPatch.decoded(value, object: object, scope: patch.scope), token: token)
+            program = try merge(ItemPatch.decoded(value, presence: object, scope: patch.scope), token: token)
         }
 
         let update = try record.merge(patch, revision: token.revision, program: program)
@@ -155,7 +157,7 @@ final class ItemStore {
         let patch = try ItemPatch(
             value: BaseItemDto(id: id, userData: data),
             fields: ["UserData"],
-            userDataFields: fields ?? Set(JSONSerialization.encode(data).keys)
+            userDataFields: fields ?? ItemDTOFields.presentUserDataFields(data)
         )
         let update = try record.merge(patch, revision: token.revision, program: nil)
         if update.hasChanges {
@@ -234,6 +236,23 @@ final class ItemStore {
         guard isActive else { return }
 
         changeSubject.send(.libraryChanged)
+    }
+
+    func playbackDidStop(itemID: String, next: BaseItemDto?) {
+        isPlaybackActive = false
+        invalidateProgressRows(itemID: itemID, next: next)
+        UXSignposts.poster.emitEvent("PlaybackProgressPublished")
+    }
+
+    func invalidateProgressRows(itemID: String, next: BaseItemDto? = nil) {
+        guard isActive else { return }
+
+        let entry = next.flatMap { try? record(for: $0) }.map { ItemEntry(item: $0) }
+        changeSubject.send(.playbackStopped(itemID: itemID, next: entry))
+    }
+
+    func playbackDidStart() {
+        isPlaybackActive = true
     }
 
     /// Invalidates loaded items and blocks later responses for the same ID

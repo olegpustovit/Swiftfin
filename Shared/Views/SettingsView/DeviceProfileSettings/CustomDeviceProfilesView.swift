@@ -55,11 +55,6 @@ struct CustomDeviceProfilesView: View {
         .topBarTrailing {
             if customProfiles.isNotEmpty {
                 addButton
-                    #if os(iOS)
-                        .backport
-                        .buttonStyle(.glassProminent)
-                        .controlSize(.small)
-                    #endif
             }
         }
     }
@@ -67,11 +62,7 @@ struct CustomDeviceProfilesView: View {
     @ContentBuilder
     private var behaviorView: some View {
         Section(L10n.behavior) {
-            #if os(iOS)
-            Picker(L10n.behavior, selection: $customDeviceProfileAction)
-            #else
             ListRowMenu(L10n.behavior, selection: $customDeviceProfileAction)
-            #endif
         } footer: {
             if !isValid {
                 Label(L10n.noDeviceProfileWarning, systemImage: "exclamationmark.circle.fill")
@@ -108,15 +99,9 @@ struct CustomDeviceProfilesView: View {
                         containers: profile.container
                     )
                 }
-                #if os(iOS)
-                .swipeActions {
-                        deleteButton(profile: profile)
-                    }
-                #else
-                    .contextMenu {
-                        deleteButton(profile: profile)
-                    }
-                #endif
+                .contextMenu {
+                    deleteButton(profile: profile)
+                }
             }
         }
     }

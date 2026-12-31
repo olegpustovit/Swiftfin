@@ -243,8 +243,12 @@ final class MediaSession {
     }
 
     @discardableResult
-    func playNewItem(intent: PlaybackIntent) -> Task<Void, Never>? {
+    func playNewItem(intent: PlaybackIntent, startPlaying: Bool = false) -> Task<Void, Never>? {
         guard state != .stopped else { return nil }
+
+        if startPlaying {
+            playbackRequestStatus = .playing
+        }
         guard player != nil else {
             self.intent = intent
             return nil
@@ -498,7 +502,7 @@ final class MediaSession {
               state == .preparing || state == .playback,
               !isSeeking,
               !item.isLiveStream else { return }
-        guard let queue, userSession.userData.configuration?.enableNextEpisodeAutoPlay == true else {
+        guard let queue, userSession.userData.configuration?.enableNextEpisodeAutoPlay != false else {
             stop()
             return
         }
@@ -520,7 +524,7 @@ final class MediaSession {
                 let next = try await queue.next()
                 guard !Task.isCancelled, let self, resolutionID == id, state != .stopped else { return }
 
-                if let next, userSession.userData.configuration?.enableNextEpisodeAutoPlay == true {
+                if let next, userSession.userData.configuration?.enableNextEpisodeAutoPlay != false {
                     playNewItem(intent: next)
                 } else {
                     stop()

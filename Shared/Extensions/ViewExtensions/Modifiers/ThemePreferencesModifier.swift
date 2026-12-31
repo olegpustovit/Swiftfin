@@ -12,7 +12,7 @@ import SwiftUI
 
 struct ThemePreferencesModifier: ViewModifier {
 
-    @InjectedObject(\.userSessionManager)
+    @Injected(\.userSessionManager)
     private var userSessionManager
 
     @ContentBuilder
@@ -24,15 +24,6 @@ struct ThemePreferencesModifier: ViewModifier {
 
 private struct StoredThemePreferencesModifier: ViewModifier {
 
-    #if os(iOS)
-    @Default(.appAppearance)
-    private var appAppearance
-    @Default(.selectUserUseSplashscreen)
-    private var useSplashscreen
-    @Default
-    private var userAppearance: AppAppearance
-    #endif
-
     @Default
     private var userAccentColor: Color
 
@@ -40,22 +31,11 @@ private struct StoredThemePreferencesModifier: ViewModifier {
 
     init(userID: String?) {
         self.userID = userID
-        #if os(iOS)
-        _userAppearance = Default(.userAppearance(userID: userID ?? "default"))
-        #endif
         _userAccentColor = Default(.userAccentColor(userID: userID ?? "default"))
     }
 
     private var theme: AppTheme.Value {
-        #if os(tvOS)
         AppTheme.Value(appearance: .dark, accentColor: userID == nil ? .jellyfinPurple : userAccentColor)
-        #else
-        if userID != nil {
-            AppTheme.Value(appearance: userAppearance, accentColor: userAccentColor)
-        } else {
-            AppTheme.Value(appearance: useSplashscreen ? .dark : appAppearance)
-        }
-        #endif
     }
 
     @ContentBuilder

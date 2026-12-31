@@ -12,10 +12,6 @@ extension Font {
 
     var uiFont: UIFont? {
         switch self {
-        #if os(iOS)
-        case .largeTitle:
-            UIFont.preferredFont(forTextStyle: .largeTitle)
-        #endif
         case .title:
             UIFont.preferredFont(forTextStyle: .title1)
         case .title2:

@@ -21,21 +21,10 @@ extension Color {
     }
 
     // TODO: Correct and add colors
-    #if os(tvOS)
     static let systemFill = Color.white
     static let secondarySystemFill = Color.gray
     static let tertiarySystemFill = Color.black
     static let lightGray = Color(UIColor.lightGray)
-
-    #else
-    static let systemBackground = Color(UIColor.systemBackground)
-    static let secondarySystemBackground = Color(UIColor.secondarySystemBackground)
-    static let tertiarySystemBackground = Color(UIColor.tertiarySystemBackground)
-
-    static let systemFill = Color(UIColor.systemFill)
-    static let secondarySystemFill = Color(UIColor.secondarySystemFill)
-    static let tertiarySystemFill = Color(UIColor.tertiarySystemFill)
-    #endif
 }
 
 extension Color {

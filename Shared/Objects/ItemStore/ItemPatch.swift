@@ -10,10 +10,10 @@ import Foundation
 import JellyfinAPI
 
 /// Carries a decoded DTO and the field names selected for merging
-struct ItemPatch {
+struct ItemPatch: Sendable {
 
     /// Defines field update behavior
-    enum Scope {
+    enum Scope: Sendable {
 
         /// Preserves omitted fields
         case partial
@@ -26,7 +26,7 @@ struct ItemPatch {
     let value: BaseItemDto
     let fields: Set<String>
     let userDataFields: Set<String>
-    let program: [String: Any]?
+    let program: ItemFieldPresence?
     let scope: Scope
 
     /// Builds a patch when field presence is already known, such as a user-data update
@@ -34,7 +34,7 @@ struct ItemPatch {
         value: BaseItemDto,
         fields: Set<String>,
         userDataFields: Set<String> = [],
-        program: [String: Any]? = nil,
+        program: ItemFieldPresence? = nil,
         scope: Scope = .partial
     ) {
         self.value = value
@@ -54,7 +54,7 @@ struct ItemPatch {
             value: value,
             fields: Set(object.keys),
             userDataFields: Set((object["UserData"] as? [String: Any] ?? [:]).keys),
-            program: object["CurrentProgram"] as? [String: Any],
+            program: (object["CurrentProgram"] as? [String: Any]).map(ItemFieldPresence.init),
             scope: scope
         )
     }
@@ -64,10 +64,37 @@ struct ItemPatch {
         _ value: BaseItemDto,
         scope: Scope = .partial
     ) throws -> ItemPatch {
-        try decoded(
-            value,
-            object: JSONSerialization.encode(value),
+        ItemPatch(
+            value: value,
+            fields: ItemDTOFields.presentMetadataFields(value),
+            userDataFields: value.userData.map(ItemDTOFields.presentUserDataFields) ?? [],
+            program: value.currentProgram.map(ItemFieldPresence.init(snapshot:)),
             scope: scope
         )
+    }
+
+    static func decoded(_ value: BaseItemDto, presence: ItemFieldPresence, scope: Scope) -> ItemPatch {
+        .init(value: value, fields: presence.fields, userDataFields: presence.userDataFields, program: presence.program, scope: scope)
+    }
+}
+
+/// Immutable field presence crosses the decode actor without retaining Any
+/// dictionaries or mutable Foundation containers.
+final class ItemFieldPresence: Sendable {
+
+    let fields: Set<String>
+    let userDataFields: Set<String>
+    let program: ItemFieldPresence?
+
+    init(_ object: [String: Any]) {
+        fields = Set(object.keys)
+        userDataFields = Set((object["UserData"] as? [String: Any] ?? [:]).keys)
+        program = (object["CurrentProgram"] as? [String: Any]).map(ItemFieldPresence.init)
+    }
+
+    init(snapshot value: BaseItemDto) {
+        fields = ItemDTOFields.presentMetadataFields(value)
+        userDataFields = value.userData.map(ItemDTOFields.presentUserDataFields) ?? []
+        program = value.currentProgram.map(ItemFieldPresence.init(snapshot:))
     }
 }

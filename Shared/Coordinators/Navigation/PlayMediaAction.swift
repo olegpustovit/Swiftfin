@@ -7,6 +7,7 @@
 //
 
 import FactoryKit
+import Logging
 import SwiftUI
 
 // TODO: will need additional logic for:
@@ -19,7 +20,12 @@ struct PlayMediaAction {
     let present: @MainActor (NavigationRoute) -> Void
 
     func callAsFunction(intent: PlaybackIntent) {
-        guard let userSession = Container.shared.currentUserSession() else { return }
+        guard let userSession = Container.shared.currentUserSession() else {
+            Logger.swiftfin().error("Playback action has no current user session")
+            return
+        }
+
+        Logger.swiftfin().info("Creating playback session")
 
         let session = Container.shared.mediaPlayerManager().play(
             intent: intent,

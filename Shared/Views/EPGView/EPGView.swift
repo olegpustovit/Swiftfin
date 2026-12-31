@@ -53,14 +53,6 @@ struct EPGView: View {
                 await viewModel.refresh(startDate: nil)
             }
         }
-        #if os(iOS)
-        .topBarTrailing {
-            EPGDateMenu(viewModel: viewModel)
-        }
-        .navigationTitle(L10n.guide)
-        .toolbarTitleDisplayMode(.inline)
-        .toolbarBackground(.visible, for: .navigationBar)
-        #endif
         .ignoresSafeArea(edges: viewLayout.scrollContentEdges(extendsTop: false))
     }
 }

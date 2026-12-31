@@ -48,7 +48,7 @@ struct UserSignInView: View {
     @State
     private var username: String = ""
 
-    @StateObject
+    @LazyState
     private var viewModel: UserSignInViewModel
 
     private let user: UserState?
@@ -56,7 +56,7 @@ struct UserSignInView: View {
     init(server: ServerState, user: UserState? = nil) {
         self.user = user
         self._username = State(initialValue: user?.username ?? "")
-        self._viewModel = StateObject(wrappedValue: UserSignInViewModel(server: server))
+        self._viewModel = LazyState(wrappedValue: UserSignInViewModel(server: server))
     }
 
     private func handleEvent(_ event: UserSignInViewModel._Event) {
@@ -177,12 +177,6 @@ struct UserSignInView: View {
             .fontWeight(.semibold)
             .backport
             .buttonStyle(.glassProminent.shadow(false))
-            #if os(iOS)
-            .controlSize(.large)
-            #endif
-            #if os(iOS)
-            .listRowSeparator(.hidden)
-            #endif
             .frame(maxHeight: 75)
         } else {
             Button {
@@ -200,10 +194,6 @@ struct UserSignInView: View {
             .backport
             .buttonStyle(.glassProminent.shadow(false))
             .tint(.jellyfinPurple)
-            #if os(iOS)
-            .controlSize(.large)
-            .listRowSeparator(.hidden)
-            #endif
             .frame(maxHeight: 75)
             .disabled(username.isEmpty)
         }
@@ -228,12 +218,6 @@ struct UserSignInView: View {
                 .backport
                 .buttonStyle(.glassProminent.shadow(false))
                 .tint(.jellyfinPurple)
-                #if os(iOS)
-                .controlSize(.large)
-                #endif
-                #if os(iOS)
-                .listRowSeparator(.hidden)
-                #endif
                 .disabled(viewModel.state == .signingIn)
             }
         }
@@ -305,30 +289,6 @@ struct UserSignInView: View {
 
     @ContentBuilder
     private var contentView: some View {
-        #if os(iOS)
-        List {
-            signInSection
-            publicUsersSection.disabled(user != nil)
-        }
-        .toolbarTitleDisplayMode(.inline)
-        .navigationBarCloseButton(disabled: viewModel.state == .signingIn) {
-            router.dismiss()
-        }
-        .topBarTrailing {
-            if viewModel.state == .signingIn || viewModel.background.is(.gettingPublicData) {
-                ProgressView()
-            }
-
-            Button(L10n.security, systemImage: "gearshape.fill") {
-                router.route(
-                    to: .userSecurity(
-                        pinHint: $pinHint,
-                        accessPolicy: $accessPolicy
-                    )
-                )
-            }
-        }
-        #else
         SplitLoginWindowView(
             isLoading: viewModel.state == .signingIn,
             backgroundImageSource: viewModel.server.splashScreenImageSource
@@ -337,7 +297,6 @@ struct UserSignInView: View {
         } trailingContentView: {
             publicUsersSection.disabled(user != nil)
         }
-        #endif
     }
 
     // MARK: - Body
@@ -394,6 +353,6 @@ struct UserSignInView: View {
             } message: { existingUser in
                 Text(L10n.duplicateUserSaved(existingUser.state.state.username))
             }
-            .errorMessage($viewModel.error)
+            .actionErrors(viewModel.core.errorPublisher)
     }
 }

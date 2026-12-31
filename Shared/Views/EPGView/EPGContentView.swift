@@ -49,7 +49,7 @@ struct EPGContentView: View {
     @State
     private var selectedGroup: ProgramBlock?
 
-    @StateObject
+    @LazyState
     private var proxy = EPGScrollProxy()
 
     private let action: (BaseItemDto) -> Void

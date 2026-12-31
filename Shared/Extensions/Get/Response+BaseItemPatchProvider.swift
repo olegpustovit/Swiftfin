@@ -11,8 +11,7 @@ import Get
 
 extension Response where T: BaseItemPatchProvider {
 
-    func patches(scope: ItemPatch.Scope = .partial) throws -> T.Patches {
-        let object = try JSONSerialization.jsonObject(with: data)
-        return try value.patches(from: object, scope: scope)
+    func patches(scope: ItemPatch.Scope = .partial) async throws -> [ItemPatch] {
+        try await ItemPatchDecoder.shared.patches(from: value, data: data, scope: scope)
     }
 }

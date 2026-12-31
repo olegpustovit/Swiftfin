@@ -25,8 +25,8 @@ extension VideoPlayer.PlaybackControls.Toolbar.ActionButtons {
         @Environment(MediaSession.self)
         private var mediaSession
 
-        @StateObject
-        private var viewModel: ServerUserAdminViewModel
+        @LazyState
+        private var viewModel: CurrentUserSettingsViewModel
 
         @Toaster
         private var toaster
@@ -46,7 +46,7 @@ extension VideoPlayer.PlaybackControls.Toolbar.ActionButtons {
         init() {
             let user = Container.shared.currentUserSession()?.userData ?? UserDto()
 
-            self._viewModel = StateObject(wrappedValue: ServerUserAdminViewModel(user: user))
+            self._viewModel = LazyState(wrappedValue: CurrentUserSettingsViewModel(user: user))
         }
 
         @ContentBuilder
@@ -73,7 +73,7 @@ extension VideoPlayer.PlaybackControls.Toolbar.ActionButtons {
                     .id(isAutoPlayEnabled)
             }
             .disabled(mediaSession.queue == nil || viewModel.background.is(.updating))
-            .errorMessage($viewModel.error)
+            .actionErrors(viewModel.core.errorPublisher)
             .onReceive(viewModel.events) { _ in
                 if isAutoPlayEnabled {
                     toaster.present("Auto Play on", systemName: "play.circle.fill")

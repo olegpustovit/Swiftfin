@@ -9,7 +9,7 @@
 import Combine
 import Foundation
 
-class PokeIntervalTimer: ObservableObject, Publisher {
+class PokeIntervalTimer: Publisher {
 
     typealias Output = Void
     typealias Failure = Never

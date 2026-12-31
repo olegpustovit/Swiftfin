@@ -6,14 +6,8 @@
 // Copyright (c) 2026 Jellyfin & Jellyfin Contributors
 //
 
-import UIKit
-#if os(tvOS)
 import SwiftfinMacros
-#endif
-
-#if os(iOS)
-extension UIInterfaceOrientationMask: @retroactive CustomDebugStringConvertible {}
-#endif
+import UIKit
 
 extension UIInterfaceOrientationMask {
 
@@ -40,7 +34,6 @@ extension UIInterfaceOrientationMask {
     }
 }
 
-#if os(tvOS)
 @OptionSet<Int>
 struct UIInterfaceOrientationMask: CustomDebugStringConvertible {
 
@@ -64,4 +57,3 @@ struct UIInterfaceOrientationMask: CustomDebugStringConvertible {
         [.portrait, .landscapeLeft, .landscapeRight]
     }
 }
-#endif

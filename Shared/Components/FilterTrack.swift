@@ -30,9 +30,7 @@ private struct FilterTrackLabelStyle: LabelStyle {
     @ContentBuilder
     private func icon(_ image: some View) -> some View {
         image
-            #if os(tvOS)
-                .frame(width: showsTitle || isFocused ? nil : collapsedLabelWidth)
-            #endif
+            .frame(width: showsTitle || isFocused ? nil : collapsedLabelWidth)
     }
 
     @ContentBuilder
@@ -133,11 +131,9 @@ struct FilterTrack: View {
     }
 
     private func reset() {
-        #if os(tvOS)
         if viewModel.savedFilters.isEmpty {
             focus.wrappedValue = types.first.map(FocusTarget.filter)
         }
-        #endif
 
         viewModel.reset(filterType: nil)
     }
@@ -145,11 +141,9 @@ struct FilterTrack: View {
     @ContentBuilder
     private func buttonIcon(for target: FocusTarget) -> some View {
         Image(systemName: target.systemImage)
-            #if os(tvOS)
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(width: 32, height: 32)
-            #endif
+            .resizable()
+            .aspectRatio(contentMode: .fit)
+            .frame(width: 32, height: 32)
     }
 
     @ContentBuilder
@@ -217,7 +211,6 @@ struct FilterTrack: View {
                     buttonLabel(for: target)
                 }
                 .menuStyle(.button)
-                #if os(tvOS)
                 .buttonStyle(
                     .capsule(
                         selectionTint: theme.accentColor,
@@ -225,9 +218,6 @@ struct FilterTrack: View {
                         anchor: style == .compact ? iconEdge : nil
                     )
                 )
-                #else
-                .labelStyle(.iconOnly)
-                #endif
 
             case let .filter(type):
                 Button {
@@ -257,8 +247,6 @@ struct FilterTrack: View {
         .font(metrics.font)
         .controlSize(Self.controlSize(for: viewLayout))
         .buttonStyle(.capsule(selectionTint: theme.accentColor, focusTint: viewLayout.value(standard: nil, large: .white)))
-        #if os(tvOS)
         .animation(.snappy(duration: 0.2), value: focus.wrappedValue)
-        #endif
     }
 }

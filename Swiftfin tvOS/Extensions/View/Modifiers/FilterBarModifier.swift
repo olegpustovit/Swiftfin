@@ -23,35 +23,18 @@ struct FilterBarModifier: ViewModifier {
     let types: [ItemFilterType]
     let viewModel: FilterViewModel
 
-    private var edge: HorizontalEdge {
-        letterPickerOrientation == .trailing ? .leading : .trailing
-    }
-
-    private var filterDiameter: CGFloat {
-        FilterTrack.metrics(for: viewLayout).minimumHeight
-    }
-
     @ContentBuilder
     private var filters: some View {
         let availableTypes = viewModel.availableFilterTypes(from: types)
-
-        VStack(spacing: 20) {
-            ForEach(subviews: FilterTrack(
-                focus: $focusedFilter,
-                types: availableTypes,
-                viewModel: viewModel,
-                iconEdge: edge,
-                style: .compact
-            )) { button in
-                Color.clear
-                    .frame(width: filterDiameter, height: filterDiameter)
-                    .overlay(alignment: edge == .leading ? .leading : .trailing) {
-                        button
-                    }
+        ScrollView(.horizontal) {
+            HStack(spacing: 20) {
+                FilterTrack(focus: $focusedFilter, types: availableTypes, viewModel: viewModel, style: .regular)
             }
+            .padding(.horizontal, viewLayout.edgePadding)
         }
-        .scrollIfLargerThanContainer()
-        .frame(width: filterDiameter)
+        .scrollIndicators(.hidden)
+        .scrollClipDisabled()
+        .frame(height: FilterTrack.metrics(for: viewLayout).minimumHeight + 24)
         .coordinatedFocusScope(
             $focusedFilter,
             values: availableTypes.map(FilterTrack.FocusTarget.filter)
@@ -66,12 +49,9 @@ struct FilterBarModifier: ViewModifier {
         } else {
             content
                 .focusSection()
-                .safeAreaInset(edge: edge, alignment: .center, spacing: 0) {
-                    filters
-                        .coordinatedFocus(.secondary)
-                        .padding(edge.asEdgeSet, viewLayout.itemSpacing)
+                .safeAreaInset(edge: .top, alignment: .leading, spacing: 0) {
+                    filters.coordinatedFocus(.secondary)
                 }
-                .ignoresSafeArea(.all, edges: edge.asEdgeSet)
         }
     }
 }

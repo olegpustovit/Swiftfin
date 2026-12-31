@@ -20,8 +20,6 @@ class Fastfile: LaneFile {
             case patch
         }
         
-        private static let pattern = /^(?<major>\d+)(?:\.(?<minor>\d+))?(?:\.(?<patch>\d+))?$/
-        
         var major: Int
         var minor: Int
         var patch: Int
@@ -35,14 +33,18 @@ class Fastfile: LaneFile {
         init?(string: String) {
             let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
             
-            guard let match = trimmed.wholeMatch(of: Self.pattern),
-                  let majorValue = Int(String(match.output.major)) else {
+            let parts = trimmed.split(separator: ".", omittingEmptySubsequences: false)
+            guard (1...3).contains(parts.count),
+                  parts.allSatisfy({ !$0.isEmpty && $0.utf8.allSatisfy { $0 >= 48 && $0 <= 57 } }),
+                  let majorValue = Int(parts[0]),
+                  let minorValue = parts.count > 1 ? Int(parts[1]) : 0,
+                  let patchValue = parts.count > 2 ? Int(parts[2]) : 0 else {
                 return nil
             }
             
             major = majorValue
-            minor = match.output.minor.flatMap { Int(String($0)) } ?? 0
-            patch = match.output.patch.flatMap { Int(String($0)) } ?? 0
+            minor = minorValue
+            patch = patchValue
         }
         
         mutating func bump(_ bumpType: BumpType) {
@@ -88,7 +90,7 @@ class Fastfile: LaneFile {
         let device: String
     }
 
-    private let bundleIdentifier = "org.jellyfin.swiftfin"
+    private let bundleIdentifier = ProcessInfo.processInfo.environment["APP_BUNDLE_IDENTIFIER"] ?? "com.microapps.swiftfinx"
     private let xcodeProject = "Swiftfin.xcodeproj"
     private let sourcePackagesPath = "build/SourcePackages"
 
@@ -111,7 +113,8 @@ class Fastfile: LaneFile {
             "issuerID",
             "scheme",
             "codeSign64",
-            "profileName64"
+            "profileName64",
+            "topShelfProfileName64"
         ]
 
         guard let options else {
@@ -131,7 +134,8 @@ class Fastfile: LaneFile {
               let issuerID = requiredOptions["issuerID"],
               let scheme = requiredOptions["scheme"],
               let codeSign64 = requiredOptions["codeSign64"],
-              let profileName64 = requiredOptions["profileName64"] else {
+              let profileName64 = requiredOptions["profileName64"],
+              let topShelfProfileName64 = requiredOptions["topShelfProfileName64"] else {
             fail("internal validation error")
         }
 
@@ -151,6 +155,10 @@ class Fastfile: LaneFile {
         guard let profileName = decodeBase64(encoded: profileName64) else {
             fail("profile name not valid base 64")
         }
+
+        guard let topShelfProfileName = decodeBase64(encoded: topShelfProfileName64) else {
+            fail("Top Shelf profile name not valid base 64")
+        }
         
         if let xcodeVersion = options["xcodeVersion"]?.trimOption() {
             xcodes(version: xcodeVersion)
@@ -168,9 +176,21 @@ class Fastfile: LaneFile {
         updateCodeSigningSettings(
             path: xcodeProject,
             useAutomaticSigning: false,
+            targets: .userDefined([scheme]),
             codeSignIdentity: .userDefined(decodedCodeSignIdentity),
             profileName: .userDefined(profileName),
             bundleIdentifier: .userDefined(bundleIdentifier)
+        )
+
+        updateCodeSigningSettings(
+            path: xcodeProject,
+            useAutomaticSigning: false,
+            targets: .userDefined(["Swiftfin X Top Shelf"]),
+            codeSignIdentity: .userDefined(decodedCodeSignIdentity),
+            profileName: .userDefined(topShelfProfileName),
+            bundleIdentifier: .userDefined(
+                ProcessInfo.processInfo.environment["APP_TOP_SHELF_BUNDLE_IDENTIFIER"] ?? "\(bundleIdentifier).TopShelf"
+            )
         )
         
         let resolvedVersion: String
@@ -278,6 +298,10 @@ class Fastfile: LaneFile {
             fail("couldn't find ipa file")
         }
 
+        let signingCheck = ["python3", "Scripts/archive-signing.py", "verify", ipa]
+            .map { "'" + $0.replacingOccurrences(of: "'", with: "'\\''") + "'" }.joined(separator: " ")
+        sh(command: signingCheck, log: true)
+
         if options["skipUpload"]?.trimOption()?.lowercased() == "true" {
             puts(message: "Built \(scheme) \(resolvedVersion) (\(resolvedBuild)). Skipping TestFlight upload.")
             return
@@ -356,10 +380,6 @@ class Fastfile: LaneFile {
 
         guard isInstalled("oxipng") else { fail("Install oxipng with 'brew install oxipng' before capturing.") }
 
-        if targets.contains(where: { $0.profile.name == "iPhoneDuo" }), !isInstalled("hinge") {
-            fail("For the Duo, install the hinge CLI with 'brew install artemnovichkov/tap/hinge'.")
-        }
-
         let destinations = targets.map { runtime, profile in
             (runtime, profile.name, screenshotSimulator(profile.device, runtime: runtime))
         }
@@ -367,40 +387,20 @@ class Fastfile: LaneFile {
         for (runtime, profile, device) in destinations {
             let captureDirectory = root.appendingPathComponent("build/Screenshots/Capture/\(profile)")
             let outputDirectory = tools.appendingPathComponent("Output/\(profile)")
-            let scheme = runtime.platform == "tvOS" ? "Swiftfin tvOS" : "Swiftfin"
+            let scheme = "Swiftfin tvOS"
             let testTarget = "Swiftfin \(runtime.platform) Screenshots"
-            let isDuo = profile == "iPhoneDuo"
-            let duo = Process()
-
-            if isDuo {
-                duo.executableURL = URL(fileURLWithPath: "/bin/bash")
-                duo.arguments = [tools.appendingPathComponent("CaptureDuo.sh").path, device]
-
-                do {
-                    try duo.run()
-                } catch {
-                    fail(error.localizedDescription)
-                }
-            }
-
-            defer {
-                if duo.isRunning {
-                    duo.terminate()
-                }
-            }
-
             captureIosScreenshots(
                 project: .userDefined(xcodeProject),
                 xcargs: .userDefined("-skipMacroValidation -collect-test-diagnostics never -parallel-testing-enabled NO"),
                 devices: .userDefined([device]),
                 languages: ["en-US"],
-                launchArguments: [isDuo ? "-captureDuo" : ""],
+                launchArguments: [],
                 outputDirectory: captureDirectory.path,
                 iosVersion: .userDefined(runtime.version),
                 skipOpenSummary: .userDefined(true),
                 clearPreviousScreenshots: .userDefined(true),
                 eraseSimulator: .userDefined(true),
-                overrideStatusBar: .userDefined(runtime.platform != "tvOS"),
+                overrideStatusBar: .userDefined(false),
                 overrideStatusBarArguments: .userDefined(
                     "--time \(statusBarTime) --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --operatorName '' --cellularBars 4 --batteryState charged --batteryLevel 100"
                 ),
@@ -479,7 +479,7 @@ class Fastfile: LaneFile {
         }
 
         // Snapshot and hinge both look up simulators by name. Snapshot recognizes tvOS by the "Apple TV" prefix.
-        let name = runtime.platform == "tvOS" ? "\(model) - Store Screenshots - \(os)" : "Store Screenshots - \(model) - \(os)"
+        let name = "\(model) - Store Screenshots - \(os)"
         let named = list.devices.values.joined().filter { $0.isAvailable && $0.name == name }
 
         if named.isEmpty {
@@ -545,21 +545,12 @@ class Fastfile: LaneFile {
     }
 
     private func sdk(forScheme scheme: String) -> String {
-        if scheme.localizedCaseInsensitiveContains("tvos") {
-            return "appletvos"
-        }
-
-        return "iphoneos"
+        guard scheme == "Swiftfin tvOS" else { fail("Only the Swiftfin tvOS scheme is supported.") }
+        return "appletvos"
     }
 
     private func appPlatform(forSDK sdk: String) -> String {
-        let normalizedSDK = sdk.lowercased()
-
-        if normalizedSDK.contains("appletv") || normalizedSDK.contains("tvos") {
-            return "appletvos"
-        }
-
-        return "ios"
+        "appletvos"
     }
 
     private func sanitizedName(for scheme: String) -> String {

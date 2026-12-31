@@ -215,6 +215,9 @@ extension BaseItemDto: Poster {
 
 private struct BaseItemDtoPosterContextMenu: View {
 
+    @PlayMedia
+    private var playMedia
+
     @Router
     private var router
 
@@ -235,9 +238,22 @@ private struct BaseItemDtoPosterContextMenu: View {
 
     @ContentBuilder
     var body: some View {
-        if let itemID = item.id {
-            Button(L10n.goToItem, systemImage: "info.circle") {
-                router.route(to: .item(id: itemID))
+        if item.isPlayable || item.type == .series || item.type == .season {
+            Button((item.userData?.playbackPositionTicks ?? 0) > 0 ? L10n.resume : L10n.play, systemImage: "play.fill") {
+                play(fromBeginning: false)
+            }
+            if (item.userData?.playbackPositionTicks ?? 0) > 0 {
+                Button(L10n.playFromBeginning, systemImage: "gobackward") { play(fromBeginning: true) }
+            }
+        }
+        if item.isPlayable || item.type == .series {
+            Button(L10n.removeFromUpNext, systemImage: "minus.circle") {
+                Task {
+                    guard let session = Container.shared.currentUserSession() else { return }
+
+                    do { try await session.removeFromUpNext($item) }
+                    catch { session.itemActionErrors.send(error) }
+                }
             }
         }
 
@@ -246,8 +262,6 @@ private struct BaseItemDtoPosterContextMenu: View {
                 router.route(to: .item(id: seriesID))
             }
         }
-
-        ShuffleButton(item: item)
 
         if item.canBePlayed {
             Button(isPlayed ? L10n.markAsUnplayed : L10n.markAsPlayed, systemImage: isPlayed ? "circle" : "checkmark.circle") {
@@ -262,6 +276,36 @@ private struct BaseItemDtoPosterContextMenu: View {
                 Task {
                     await toggleIsFavorite()
                 }
+            }
+        }
+
+        if let itemID = item.id {
+            Button(L10n.goToItem, systemImage: "info.circle") {
+                router.route(to: .item(id: itemID))
+            }
+        }
+        ShuffleButton(item: item)
+    }
+
+    private func play(fromBeginning: Bool) {
+        guard let session = Container.shared.currentUserSession() else { return }
+
+        Task { @MainActor in
+            do {
+                let provider = ItemContentGroupProvider(item: item)
+                guard var intent = try await provider.resolvePlaybackIntent(for: item, userSession: session) else {
+                    throw ErrorMessage(L10n.unableToLoadThisItem)
+                }
+
+                try Task.checkCancellation()
+                guard Container.shared.currentUserSession() === session else { return }
+
+                if fromBeginning {
+                    intent.configuration.startSeconds = .zero
+                }
+                playMedia(intent: intent)
+            } catch {
+                session.itemActionErrors.send(error)
             }
         }
     }

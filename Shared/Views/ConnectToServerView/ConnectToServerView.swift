@@ -64,15 +64,9 @@ struct ConnectToServerView: View {
             }
             .listRowInsets(.zero)
             .listRowBackground(Color.clear)
-            #if os(iOS)
-            .listRowSeparator(.hidden)
-            #endif
             .fontWeight(.semibold)
             .backport
             .buttonStyle(.glassProminent.shadow(false))
-            #if os(iOS)
-            .controlSize(.large)
-            #endif
             .frame(maxHeight: 75)
         } else {
             Button {
@@ -84,16 +78,10 @@ struct ConnectToServerView: View {
             }
             .listRowInsets(.zero)
             .listRowBackground(Color.clear)
-            #if os(iOS)
-            .listRowSeparator(.hidden)
-            #endif
             .fontWeight(.semibold)
             .backport
             .buttonStyle(.glassProminent.shadow(false))
             .tint(theme.accentColor)
-            #if os(iOS)
-            .controlSize(.large)
-            #endif
             .frame(maxHeight: 75)
             .disabled(url.isEmpty)
         }
@@ -122,17 +110,6 @@ struct ConnectToServerView: View {
 
     @ContentBuilder
     private var contentView: some View {
-        #if os(iOS)
-        List {
-            connectSection
-
-            localServersSection
-        }
-        .toolbarTitleDisplayMode(.inline)
-        .navigationBarCloseButton(disabled: viewModel.state == .connecting) {
-            router.dismiss()
-        }
-        #else
         SplitLoginWindowView(
             isLoading: viewModel.state == .connecting
         ) {
@@ -140,7 +117,6 @@ struct ConnectToServerView: View {
         } trailingContentView: {
             localServersSection
         }
-        #endif
     }
 
     // MARK: - Body

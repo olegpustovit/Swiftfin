@@ -23,6 +23,7 @@
 			<string>Editor</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
+				<string>swiftfinx</string>
 				<string>swiftfin</string>
 				<string>jellyfin</string>
 			</array>
@@ -30,6 +31,10 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>SwiftfinAppGroup</key>
+	<string>$(SWIFTFIN_APP_GROUP)</string>
+	<key>SwiftfinSharedKeychainGroup</key>
+	<string>$(SWIFTFIN_SHARED_KEYCHAIN_ACCESS_GROUP)</string>
 	<key>CFBundledisplayTitle</key>
 	<string>Jellyfin</string>
 	<key>ITSAppUsesNonExemptEncryption</key>

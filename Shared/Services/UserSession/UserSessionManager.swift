@@ -13,6 +13,7 @@ import Foundation
 import JellyfinAPI
 import KeychainSwift
 import Logging
+import Observation
 
 extension Container {
 
@@ -27,7 +28,8 @@ extension Container {
     }
 }
 
-final class UserSessionManager: ObservableObject {
+@Observable
+final class UserSessionManager {
 
     enum State: Equatable {
 
@@ -49,14 +51,19 @@ final class UserSessionManager: ObservableObject {
         case missingAuthenticationAction
     }
 
+    @ObservationIgnored
+
     @Injected(\.keychainService)
     private var keychain: KeychainSwift
 
-    @Published
     private(set) var state: State = .initial
 
-    @Published
-    private(set) var currentSession: UserSession?
+    private(set) var currentSession: UserSession? {
+        didSet { sessionChanges.send(currentSession) }
+    }
+
+    @ObservationIgnored
+    let sessionChanges = CurrentValueSubject<UserSession?, Never>(nil)
 
     struct ReauthenticationRequest {
 
@@ -64,10 +71,8 @@ final class UserSessionManager: ObservableObject {
         let user: UserState
     }
 
-    @Published
     private(set) var reauthenticationRequest: ReauthenticationRequest?
 
-    @Published
     private(set) var pendingDeepLink: DeepLink?
 
     let routePublisher = PassthroughSubject<NavigationRoute, Never>()
@@ -75,6 +80,8 @@ final class UserSessionManager: ObservableObject {
     var cancellables = Set<AnyCancellable>()
 
     let logger = Logger.swiftfin()
+
+    @ObservationIgnored
 
     @Injected(\.mediaPlayerManager)
     private(set) var mediaPlayerManager
@@ -177,10 +184,13 @@ final class UserSessionManager: ObservableObject {
                     authenticationAction: authenticationAction
                 )
 
+                try Task.checkCancellation()
                 try await signIn(userID: deepLinkSession.user.id)
             }
 
+            try Task.checkCancellation()
             pendingDeepLink = deepLink
+        } catch is CancellationError {
         } catch {
             logger.error(
                 "Failed to process deep link",
@@ -284,6 +294,7 @@ final class UserSessionManager: ObservableObject {
     private func setupObservations() {
         Notifications[.applicationDidEnterBackground]
             .publisher
+            .merge(with: Notifications[.sceneDidEnterBackground].publisher)
             .sink { [weak self] in
                 Task { @MainActor in
                     self?.appDidEnterBackground()
@@ -293,6 +304,7 @@ final class UserSessionManager: ObservableObject {
 
         Notifications[.applicationWillEnterForeground]
             .publisher
+            .merge(with: Notifications[.sceneWillEnterForeground].publisher)
             .sink { [weak self] in
                 Task { @MainActor in
                     await self?.appWillEnterForeground()
@@ -333,6 +345,7 @@ final class UserSessionManager: ObservableObject {
 
         currentSession = newSession
         Container.shared.currentUserSession.reset()
+        TopShelfBridge.update(session: newSession)
 
         if newSession == nil {
             state = .signedOut

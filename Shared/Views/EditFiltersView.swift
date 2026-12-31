@@ -73,9 +73,7 @@ struct EditFiltersView: View {
             Section {
                 TextField(L10n.name, text: $name)
                     .focused($isNameFocused)
-                    #if os(tvOS)
                     .listRowInsets(.zero)
-                    #endif
             } header: {
                 Text(L10n.name)
             } footer: {
@@ -122,18 +120,7 @@ struct EditFiltersView: View {
         }
         .topBarTrailing {
             Group {
-                #if os(iOS)
-                if #available(iOS 26, *) {
-                    Button(L10n.save, role: .confirm, action: save)
-                } else {
-                    Button(L10n.save, action: save)
-                        .backport
-                        .buttonStyle(.glassProminent)
-                        .controlSize(.small)
-                }
-                #else
                 Button(L10n.save, action: save)
-                #endif
             }
             .disabled(
                 trimmedName.isEmpty ||

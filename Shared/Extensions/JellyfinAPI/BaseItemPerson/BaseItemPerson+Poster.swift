@@ -16,7 +16,12 @@ extension BaseItemPerson: Poster {
     typealias Environment = BaseItemDto.Environment
 
     var preferredPosterDisplayType: PosterDisplayType {
-        .portrait
+        .square
+    }
+
+    @ContentBuilder
+    func transform(image: Image, displayType: PosterDisplayType) -> some View {
+        image.aspectRatio(contentMode: .fill).clipShape(Circle())
     }
 
     var subtitle: String? {

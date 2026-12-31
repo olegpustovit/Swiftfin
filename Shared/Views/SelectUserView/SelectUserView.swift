@@ -51,9 +51,9 @@ struct SelectUserView: View {
     @State
     private var isPresentingConfirmDeleteUsers = false
 
-    @StateObject
+    @LazyState
     private var focusCoordinator = FocusCoordinator(waitingFor: Focus.focusedUserButton.rawValue)
-    @StateObject
+    @LazyState
     private var viewModel = SelectUserViewModel()
 
     private var selectedServer: ServerState? {
@@ -229,7 +229,6 @@ struct SelectUserView: View {
             .animation(.linear(duration: 0.1), value: userListDisplayType)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .focusSection()
-            #if os(tvOS)
             .mask {
                 VStack(spacing: 0) {
                     if viewLayout.isLarge, userListDisplayType == .list {
@@ -258,17 +257,9 @@ struct SelectUserView: View {
                 }
                 .ignoresSafeArea(.all, edges: .horizontal)
             }
-            #endif
 
-            #if os(tvOS)
             userToolbar
-            #endif
         }
-        #if os(iOS)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-                userToolbar
-            }
-        #endif
     }
 
     @ContentBuilder
@@ -283,9 +274,7 @@ struct SelectUserView: View {
             }
         )
         .focusSection()
-        #if os(tvOS)
         .coordinatedFocus(.secondary)
-        #endif
     }
 
     @ContentBuilder
@@ -294,16 +283,12 @@ struct SelectUserView: View {
             switch viewModel.state {
             case .initial, .loading:
                 ProgressView()
-                    #if os(tvOS)
-                        .coordinatedFocus(.placeholder)
-                    #endif
+                    .coordinatedFocus(.placeholder)
 
             case .content:
                 if viewModel.servers.isEmpty {
                     ConnectToJellyfinView()
-                        #if os(tvOS)
-                            .coordinatedFocus(.fallback)
-                        #endif
+                        .coordinatedFocus(.fallback)
                 } else {
                     contentView
                 }
@@ -317,8 +302,8 @@ struct SelectUserView: View {
         .onFirstAppear {
             viewModel.getServers()
         }
-        .onReceive(userSessionManager.$reauthenticationRequest) { request in
-            guard request != nil else { return }
+        .onChange(of: userSessionManager.reauthenticationRequest?.user.id, initial: true) { _, userID in
+            guard userID != nil else { return }
 
             Task { @MainActor in
                 guard let request = userSessionManager.consumeReauthenticationRequest() else { return }
@@ -333,80 +318,10 @@ struct SelectUserView: View {
                     .aspectRatio(contentMode: .fit)
                     .frame(width: viewLayout.value(standard: 30, large: 100))
             }
-
-            #if os(iOS)
-            if viewLayout.isCompact {
-                ToolbarItem(placement: .topBarLeading) {
-                    if isEditing {
-                        Button(
-                            areAllUsersSelected ? L10n.removeAll : L10n.selectAll,
-                            action: toggleAllUsersSelected
-                        )
-                        .foregroundStyle(.primary, .secondary)
-                        .if(true) { view in
-                            if #available(iOS 26.0, *) {
-                                view
-                            } else {
-                                view
-                                    .backport
-                                    .buttonStyle(.glass)
-                            }
-                        }
-                        .controlSize(.small)
-                    }
-                }
-
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    if isEditing {
-                        Button(L10n.cancel, role: .cancel) {
-                            isEditing = false
-                        }
-                        .foregroundStyle(.primary, .secondary)
-                        .if(true) { view in
-                            if #available(iOS 26.0, *) {
-                                view
-                            } else {
-                                view
-                                    .backport
-                                    .buttonStyle(.glass)
-                            }
-                        }
-                        .controlSize(.small)
-                    } else {
-                        Menu(
-                            L10n.advanced,
-                            systemImage: "gearshape.fill"
-                        ) {
-                            AdvancedMenuContent(
-                                hasUsers: userItems.isNotEmpty,
-                                isEditing: $isEditing
-                            )
-                        }
-                        .backport
-                        .buttonStyle(.glass)
-                        .controlSize(.small)
-                    }
-                }
-
-                ToolbarItem(placement: .bottomBar) {
-                    if isEditing {
-                        Button(L10n.delete, role: .destructive) {
-                            isPresentingConfirmDeleteUsers = true
-                        }
-                        .backport
-                        .buttonStyle(.glassProminent)
-                        .disabled(selectedUsers.isEmpty)
-                    }
-                }
-            }
-            #endif
         }
         .background {
             splashScreenBackground
         }
-        #if os(iOS)
-        .ignoresSafeArea(.keyboard, edges: .bottom)
-        #endif
         .onChange(of: isEditing) {
             guard !isEditing, !isPresentingConfirmDeleteUsers else { return }
 
@@ -470,7 +385,7 @@ struct SelectUserView: View {
                 Text(L10n.deleteUserMultipleConfirmation(selectedUsers.count))
             }
         }
-        .errorMessage($viewModel.error)
-        .environmentObject(focusCoordinator)
+        .actionErrors(viewModel.core.errorPublisher)
+        .environment(focusCoordinator)
     }
 }

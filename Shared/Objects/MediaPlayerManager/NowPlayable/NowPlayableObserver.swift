@@ -498,7 +498,7 @@ final class NowPlayableObserver: MediaSessionObserver {
             guard previous == .playing, options.contains(.shouldResume) else { return }
 
             do {
-                try startSession()
+                try startSession(forceActivation: true)
                 mediaSession?.setPlaybackRequestStatus(status: .playing)
             } catch {
                 logger.error("Unable to reactivate audio session: \(error.localizedDescription)")
@@ -517,13 +517,24 @@ final class NowPlayableObserver: MediaSessionObserver {
         }
     }
 
-    private func startSession() throws {
+    private func startSession(forceActivation: Bool = false) throws {
         guard mediaSession?.isRemotePlayback != true else { return }
 
         let session = AVAudioSession.sharedInstance()
         let isAudio = mediaSession?.item.nowPlayableStaticMetadata().mediaType == .audio
+        let mode: AVAudioSession.Mode = isAudio ? .default : .moviePlayback
 
-        try session.setCategory(.playback, mode: isAudio ? .default : .moviePlayback)
+        // Activation blocks the calling thread. Track/quality rebuilds retain the
+        // same audio session, so avoid activating it again on every replacement item.
+        if ownsAudioSession,
+           !forceActivation,
+           playbackRequestStateBeforeInterruption == nil,
+           session.category == .playback,
+           session.mode == mode {
+            return
+        }
+
+        try session.setCategory(.playback, mode: mode)
         try session.setSupportsMultichannelContent(true)
         try session.setActive(true)
 

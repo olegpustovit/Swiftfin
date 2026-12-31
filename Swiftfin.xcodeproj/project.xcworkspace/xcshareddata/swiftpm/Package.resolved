@@ -1,393 +1,357 @@
 {
-  "originHash" : "eca3b515d38278ee19830eaec4f52582199f3c083de2feec7de5a4d1ee86f95a",
-  "pins" : [
+  "originHash": "eca3b515d38278ee19830eaec4f52582199f3c083de2feec7de5a4d1ee86f95a",
+  "pins": [
     {
-      "identity" : "blurhashkit",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/LePips/BlurHashKit",
-      "state" : {
-        "revision" : "19847aa26cdea6859694f6583ab41d3c4412afb6",
-        "version" : "2.0.0"
+      "identity": "blurhashkit",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/LePips/BlurHashKit",
+      "state": {
+        "revision": "19847aa26cdea6859694f6583ab41d3c4412afb6",
+        "version": "2.0.0"
       }
     },
     {
-      "identity" : "cocoalumberjack",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/CocoaLumberjack/CocoaLumberjack.git",
-      "state" : {
-        "revision" : "c5f2ed4d219866117e135cf648180dc7b66739d3",
-        "version" : "3.9.1"
+      "identity": "cocoalumberjack",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/CocoaLumberjack/CocoaLumberjack.git",
+      "state": {
+        "revision": "c5f2ed4d219866117e135cf648180dc7b66739d3",
+        "version": "3.9.1"
       }
     },
     {
-      "identity" : "collectionhstack",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/LePips/CollectionHStack.git",
-      "state" : {
-        "branch" : "main",
-        "revision" : "04fb188c1a4cd570f4eff223e331451c29db2f5b"
+      "identity": "collectionhstack",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/LePips/CollectionHStack.git",
+      "state": {
+        "branch": "main",
+        "revision": "04fb188c1a4cd570f4eff223e331451c29db2f5b"
       }
     },
     {
-      "identity" : "collectionvgrid",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/LePips/CollectionVGrid.git",
-      "state" : {
-        "branch" : "main",
-        "revision" : "012cb8862b4003abf4f8d97925b2c8d0b9708073"
+      "identity": "collectionvgrid",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/LePips/CollectionVGrid.git",
+      "state": {
+        "branch": "main",
+        "revision": "012cb8862b4003abf4f8d97925b2c8d0b9708073"
       }
     },
     {
-      "identity" : "corestore",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/JohnEstropia/CoreStore.git",
-      "state" : {
-        "revision" : "4b6d9a54e75d2c9fd2c3c768f7d4aa3175c09133",
-        "version" : "9.2.0"
+      "identity": "corestore",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/JohnEstropia/CoreStore.git",
+      "state": {
+        "revision": "4b6d9a54e75d2c9fd2c3c768f7d4aa3175c09133",
+        "version": "9.2.0"
       }
     },
     {
-      "identity" : "defaults",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/sindresorhus/Defaults",
-      "state" : {
-        "revision" : "00a7465a0668a87fa159e779b9d80f1f9652357e",
-        "version" : "9.0.9"
+      "identity": "defaults",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/sindresorhus/Defaults",
+      "state": {
+        "revision": "00a7465a0668a87fa159e779b9d80f1f9652357e",
+        "version": "9.0.9"
       }
     },
     {
-      "identity" : "engine",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/nathantannar4/Engine",
-      "state" : {
-        "revision" : "33d28901e83772045e227be887a645919848ddc9",
-        "version" : "2.18.0"
+      "identity": "engine",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/nathantannar4/Engine",
+      "state": {
+        "revision": "33d28901e83772045e227be887a645919848ddc9",
+        "version": "2.18.0"
       }
     },
     {
-      "identity" : "factory",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/hmlongco/Factory",
-      "state" : {
-        "revision" : "27717e148c0c1ed2998f687a8e98d9395d684abf",
-        "version" : "3.3.2"
+      "identity": "factory",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/hmlongco/Factory",
+      "state": {
+        "revision": "27717e148c0c1ed2998f687a8e98d9395d684abf",
+        "version": "3.3.2"
       }
     },
     {
-      "identity" : "files",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/JohnSundell/Files",
-      "state" : {
-        "revision" : "e85f2b4a8dfa0f242889f45236f3867d16e40480",
-        "version" : "4.3.0"
+      "identity": "files",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/JohnSundell/Files",
+      "state": {
+        "revision": "e85f2b4a8dfa0f242889f45236f3867d16e40480",
+        "version": "4.3.0"
       }
     },
     {
-      "identity" : "get",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/kean/Get",
-      "state" : {
-        "revision" : "31249885da1052872e0ac91a2943f62567c0d96d",
-        "version" : "2.2.1"
+      "identity": "get",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/kean/Get",
+      "state": {
+        "revision": "31249885da1052872e0ac91a2943f62567c0d96d",
+        "version": "2.2.1"
       }
     },
     {
-      "identity" : "google-cast-ios-sdk",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/googlecast/google-cast-ios-sdk",
-      "state" : {
-        "revision" : "104500df8ce2a827ca3b3392bf16877fae413a33",
-        "version" : "4.8.6"
+      "identity": "gtm-session-fetcher",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/google/gtm-session-fetcher.git",
+      "state": {
+        "revision": "a2ab612cb980066ee56d90d60d8462992c07f24b",
+        "version": "3.5.0"
       }
     },
     {
-      "identity" : "gtm-session-fetcher",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/google/gtm-session-fetcher.git",
-      "state" : {
-        "revision" : "a2ab612cb980066ee56d90d60d8462992c07f24b",
-        "version" : "3.5.0"
+      "identity": "jellyfin-sdk-swift",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/jellyfin/jellyfin-sdk-swift.git",
+      "state": {
+        "revision": "e69dd0358ad33148aded867661e27d71de29d0c3",
+        "version": "3.4.0"
       }
     },
     {
-      "identity" : "jellyfin-sdk-swift",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/jellyfin/jellyfin-sdk-swift.git",
-      "state" : {
-        "revision" : "e69dd0358ad33148aded867661e27d71de29d0c3",
-        "version" : "3.4.0"
+      "identity": "keychain-swift",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/evgenyneu/keychain-swift",
+      "state": {
+        "revision": "5e1b02b6a9dac2a759a1d5dbc175c86bd192a608",
+        "version": "24.0.0"
       }
     },
     {
-      "identity" : "keychain-swift",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/evgenyneu/keychain-swift",
-      "state" : {
-        "revision" : "5e1b02b6a9dac2a759a1d5dbc175c86bd192a608",
-        "version" : "24.0.0"
+      "identity": "lnswiftuiutils",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/LeoNatan/LNSwiftUIUtils.git",
+      "state": {
+        "revision": "181a95b992f84d99a14c562c86e8ebef3cbcdca9",
+        "version": "1.1.5"
       }
     },
     {
-      "identity" : "lnpopupcontroller",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/LeoNatan/LNPopupController.git",
-      "state" : {
-        "revision" : "e14712b8077f9d25c2b70d23241e922537673338",
-        "version" : "3.0.7"
+      "identity": "mediaaccessibilitykit",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/LePips/MediaAccessibilityKit",
+      "state": {
+        "revision": "afb0f472fa98b5abf5861bed243c5cda7909b927",
+        "version": "0.4.0"
       }
     },
     {
-      "identity" : "lnpopupui",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/LeoNatan/LNPopupUI/",
-      "state" : {
-        "revision" : "aa9c813f2b47d055b648628b738e1b115c5e9fad",
-        "version" : "2.0.2"
+      "identity": "mpvui",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/LePips/MPVUI",
+      "state": {
+        "revision": "9f15a49dfa04170729047587df81aa0f5ae39ce3",
+        "version": "0.10.0"
       }
     },
     {
-      "identity" : "lnswiftuiutils",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/LeoNatan/LNSwiftUIUtils.git",
-      "state" : {
-        "revision" : "181a95b992f84d99a14c562c86e8ebef3cbcdca9",
-        "version" : "1.1.5"
+      "identity": "nuke",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/kean/Nuke",
+      "state": {
+        "revision": "63a8fcbd6621340a2410bc3e9575ac97058615f4",
+        "version": "13.0.6"
       }
     },
     {
-      "identity" : "mantis",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/guoyingtao/Mantis",
-      "state" : {
-        "revision" : "b3c237aff54b8307440157a2f5956bdea2e76791",
-        "version" : "2.31.2"
+      "identity": "pulse",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/kean/Pulse",
+      "state": {
+        "revision": "94b92731d370c129bb771e9c18f69b0a44ccca5c",
+        "version": "5.2.3"
       }
     },
     {
-      "identity" : "mediaaccessibilitykit",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/LePips/MediaAccessibilityKit",
-      "state" : {
-        "revision" : "afb0f472fa98b5abf5861bed243c5cda7909b927",
-        "version" : "0.4.0"
+      "identity": "pulseloghandler",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/kean/PulseLogHandler",
+      "state": {
+        "revision": "477e9ef76615f0b76b43bb502af432fe6750b704",
+        "version": "5.1.0"
       }
     },
     {
-      "identity" : "mpvui",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/LePips/MPVUI",
-      "state" : {
-        "revision" : "9f15a49dfa04170729047587df81aa0f5ae39ce3",
-        "version" : "0.10.0"
+      "identity": "statefulmacro",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/LePips/StatefulMacro",
+      "state": {
+        "revision": "08a70fe6cfb0d1c1f577ad55ad9ee3d2368d78d4",
+        "version": "0.2.1"
       }
     },
     {
-      "identity" : "nuke",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/kean/Nuke",
-      "state" : {
-        "revision" : "63a8fcbd6621340a2410bc3e9575ac97058615f4",
-        "version" : "13.0.6"
+      "identity": "svgkit",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/SVGKit/SVGKit",
+      "state": {
+        "revision": "58152b9f7c85eab239160b36ffdfd364aa43d666",
+        "version": "3.0.0"
       }
     },
     {
-      "identity" : "pulse",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/kean/Pulse",
-      "state" : {
-        "revision" : "94b92731d370c129bb771e9c18f69b0a44ccca5c",
-        "version" : "5.2.3"
+      "identity": "swift-algorithms",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/apple/swift-algorithms.git",
+      "state": {
+        "revision": "87e50f483c54e6efd60e885f7f5aa946cee68023",
+        "version": "1.2.1"
       }
     },
     {
-      "identity" : "pulseloghandler",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/kean/PulseLogHandler",
-      "state" : {
-        "revision" : "477e9ef76615f0b76b43bb502af432fe6750b704",
-        "version" : "5.1.0"
+      "identity": "swift-argument-parser",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/apple/swift-argument-parser",
+      "state": {
+        "revision": "6a52f3251125d74daf04fcbd5e6f08a75d074382",
+        "version": "1.8.2"
       }
     },
     {
-      "identity" : "statefulmacro",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/LePips/StatefulMacro",
-      "state" : {
-        "revision" : "08a70fe6cfb0d1c1f577ad55ad9ee3d2368d78d4",
-        "version" : "0.2.1"
+      "identity": "swift-async-algorithms",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/apple/swift-async-algorithms",
+      "state": {
+        "revision": "13713a4ffdee8abd929f92568ee9462a46ae26e0",
+        "version": "1.1.7"
       }
     },
     {
-      "identity" : "svgkit",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/SVGKit/SVGKit",
-      "state" : {
-        "revision" : "58152b9f7c85eab239160b36ffdfd364aa43d666",
-        "version" : "3.0.0"
+      "identity": "swift-atomics",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/apple/swift-atomics.git",
+      "state": {
+        "revision": "0442cb5a3f98ab802acb777929fdb446bda11a34",
+        "version": "1.3.1"
       }
     },
     {
-      "identity" : "swift-algorithms",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-algorithms.git",
-      "state" : {
-        "revision" : "87e50f483c54e6efd60e885f7f5aa946cee68023",
-        "version" : "1.2.1"
+      "identity": "swift-case-paths",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/pointfreeco/swift-case-paths.git",
+      "state": {
+        "revision": "5ce3b8e89d6b05e5a369c356152303a10a7608a3",
+        "version": "1.9.0"
       }
     },
     {
-      "identity" : "swift-argument-parser",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-argument-parser",
-      "state" : {
-        "revision" : "6a52f3251125d74daf04fcbd5e6f08a75d074382",
-        "version" : "1.8.2"
+      "identity": "swift-collections",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/apple/swift-collections.git",
+      "state": {
+        "revision": "88754449ab766a739610b660e117762115fabc9c",
+        "version": "1.7.6"
       }
     },
     {
-      "identity" : "swift-async-algorithms",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-async-algorithms",
-      "state" : {
-        "revision" : "13713a4ffdee8abd929f92568ee9462a46ae26e0",
-        "version" : "1.1.7"
+      "identity": "swift-identified-collections",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/pointfreeco/swift-identified-collections",
+      "state": {
+        "revision": "322d9ffeeba85c9f7c4984b39422ec7cc3c56597",
+        "version": "1.1.1"
       }
     },
     {
-      "identity" : "swift-atomics",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-atomics.git",
-      "state" : {
-        "revision" : "0442cb5a3f98ab802acb777929fdb446bda11a34",
-        "version" : "1.3.1"
+      "identity": "swift-log",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/apple/swift-log.git",
+      "state": {
+        "revision": "a878e7f8f46cfc0e1125e565b5c08e7d5272dc9a",
+        "version": "1.14.0"
       }
     },
     {
-      "identity" : "swift-case-paths",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/pointfreeco/swift-case-paths.git",
-      "state" : {
-        "revision" : "5ce3b8e89d6b05e5a369c356152303a10a7608a3",
-        "version" : "1.9.0"
+      "identity": "swift-nio",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/apple/swift-nio.git",
+      "state": {
+        "revision": "0b18836bd8b0162e7e17a995a3fbee20ed8f3b2b",
+        "version": "2.101.3"
       }
     },
     {
-      "identity" : "swift-collections",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-collections.git",
-      "state" : {
-        "revision" : "88754449ab766a739610b660e117762115fabc9c",
-        "version" : "1.7.6"
+      "identity": "swift-nio-transport-services",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/apple/swift-nio-transport-services.git",
+      "state": {
+        "revision": "67787bb645a5e67d2edcdfbe48a216cc549222d5",
+        "version": "1.28.0"
       }
     },
     {
-      "identity" : "swift-identified-collections",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/pointfreeco/swift-identified-collections",
-      "state" : {
-        "revision" : "322d9ffeeba85c9f7c4984b39422ec7cc3c56597",
-        "version" : "1.1.1"
+      "identity": "swift-numerics",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/apple/swift-numerics.git",
+      "state": {
+        "revision": "0c0290ff6b24942dadb83a929ffaaa1481df04a2",
+        "version": "1.1.1"
       }
     },
     {
-      "identity" : "swift-log",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-log.git",
-      "state" : {
-        "revision" : "a878e7f8f46cfc0e1125e565b5c08e7d5272dc9a",
-        "version" : "1.14.0"
+      "identity": "swift-perception",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/pointfreeco/swift-perception",
+      "state": {
+        "revision": "de219a1cf34e958134e75a9ebb134cf09bf52fc6",
+        "version": "2.0.11"
       }
     },
     {
-      "identity" : "swift-nio",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-nio.git",
-      "state" : {
-        "revision" : "0b18836bd8b0162e7e17a995a3fbee20ed8f3b2b",
-        "version" : "2.101.3"
+      "identity": "swift-syntax",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/swiftlang/swift-syntax",
+      "state": {
+        "revision": "0687f71944021d616d34d922343dcef086855920",
+        "version": "600.0.1"
       }
     },
     {
-      "identity" : "swift-nio-transport-services",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-nio-transport-services.git",
-      "state" : {
-        "revision" : "67787bb645a5e67d2edcdfbe48a216cc549222d5",
-        "version" : "1.28.0"
+      "identity": "swift-system",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/apple/swift-system.git",
+      "state": {
+        "revision": "640e5755b5826f4437eaeedd366fd776737db62c",
+        "version": "1.9.0"
       }
     },
     {
-      "identity" : "swift-numerics",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-numerics.git",
-      "state" : {
-        "revision" : "0c0290ff6b24942dadb83a929ffaaa1481df04a2",
-        "version" : "1.1.1"
+      "identity": "swiftui-introspect",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/siteline/SwiftUI-Introspect",
+      "state": {
+        "revision": "a37eca1db7bebc9437ee89508e7b4433ff34adb4",
+        "version": "27.0.0"
       }
     },
     {
-      "identity" : "swift-perception",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/pointfreeco/swift-perception",
-      "state" : {
-        "revision" : "de219a1cf34e958134e75a9ebb134cf09bf52fc6",
-        "version" : "2.0.11"
+      "identity": "transmission",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/nathantannar4/Transmission",
+      "state": {
+        "revision": "f5a531fcece5d65c75397d01cf2910b31347e0b9",
+        "version": "2.13.4"
       }
     },
     {
-      "identity" : "swift-syntax",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/swiftlang/swift-syntax",
-      "state" : {
-        "revision" : "0687f71944021d616d34d922343dcef086855920",
-        "version" : "600.0.1"
+      "identity": "tvospicker",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/ViacomInc/TVOSPicker",
+      "state": {
+        "revision": "90806460f3b3e7564344647241c157aeb0b27a71",
+        "version": "0.3.0"
       }
     },
     {
-      "identity" : "swift-system",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-system.git",
-      "state" : {
-        "revision" : "640e5755b5826f4437eaeedd366fd776737db62c",
-        "version" : "1.9.0"
-      }
-    },
-    {
-      "identity" : "swiftui-introspect",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/siteline/SwiftUI-Introspect",
-      "state" : {
-        "revision" : "a37eca1db7bebc9437ee89508e7b4433ff34adb4",
-        "version" : "27.0.0"
-      }
-    },
-    {
-      "identity" : "transmission",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/nathantannar4/Transmission",
-      "state" : {
-        "revision" : "f5a531fcece5d65c75397d01cf2910b31347e0b9",
-        "version" : "2.13.4"
-      }
-    },
-    {
-      "identity" : "tvospicker",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/ViacomInc/TVOSPicker",
-      "state" : {
-        "revision" : "90806460f3b3e7564344647241c157aeb0b27a71",
-        "version" : "0.3.0"
-      }
-    },
-    {
-      "identity" : "xctest-dynamic-overlay",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/pointfreeco/xctest-dynamic-overlay",
-      "state" : {
-        "revision" : "8f6abcf4c8950e2679d5b2fee4ca284fd7c34886",
-        "version" : "1.11.0"
+      "identity": "xctest-dynamic-overlay",
+      "kind": "remoteSourceControl",
+      "location": "https://github.com/pointfreeco/xctest-dynamic-overlay",
+      "state": {
+        "revision": "8f6abcf4c8950e2679d5b2fee4ca284fd7c34886",
+        "version": "1.11.0"
       }
     }
   ],
-  "version" : 3
+  "version": 3
 }

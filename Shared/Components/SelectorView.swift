@@ -16,8 +16,8 @@ enum SelectorType {
 
 struct SelectorView<Element: Hashable, Label: View>: View {
 
-    @StateObject
-    private var box: PublishedBox<Set<Element>>
+    @LazyState
+    private var box: ObservableValueBox<Set<Element>>
 
     private let sources: [Element]
     private var label: (Element) -> Label
@@ -29,8 +29,8 @@ struct SelectorView<Element: Hashable, Label: View>: View {
         type: SelectorType,
         label: @escaping (Element) -> Label,
     ) {
-        self._box = StateObject(
-            wrappedValue: PublishedBox(
+        self._box = LazyState(
+            wrappedValue: ObservableValueBox(
                 source: selection.map(
                     getter: { Set($0) },
                     setter: { Array($0) }
@@ -47,8 +47,8 @@ struct SelectorView<Element: Hashable, Label: View>: View {
         sources: [Element],
         label: @escaping (Element) -> Label,
     ) {
-        self._box = StateObject(
-            wrappedValue: PublishedBox(
+        self._box = LazyState(
+            wrappedValue: ObservableValueBox(
                 source: selection.map(
                     getter: { Set([$0]) },
                     setter: { $0.first! }

@@ -8,6 +8,39 @@
 
 import Foundation
 
+/// Counts only time spent playing in the credits window. Seeking away resets the
+/// window; cancelling keeps the current episode playing until its natural end.
+struct UpNextCountdown {
+
+    private(set) var remaining: TimeInterval = 10
+    private(set) var isCancelled = false
+    private var itemID: String?
+    private var lastTick: TimeInterval?
+
+    mutating func update(itemID: String?, eligible: Bool, playing: Bool, now: TimeInterval) -> Bool {
+        guard let itemID, eligible else {
+            self = UpNextCountdown()
+            return false
+        }
+
+        if self.itemID != itemID {
+            self = UpNextCountdown()
+            self.itemID = itemID
+        }
+        defer { lastTick = playing ? now : nil }
+        guard !isCancelled else { return false }
+
+        if playing, let lastTick {
+            remaining = max(0, remaining - max(0, min(now - lastTick, 1)))
+        }
+        return remaining == 0 && playing
+    }
+
+    mutating func cancel() {
+        isCancelled = true
+    }
+}
+
 /// Observations from an engine, independent of what the user has requested.
 struct PlaybackState: Equatable {
 

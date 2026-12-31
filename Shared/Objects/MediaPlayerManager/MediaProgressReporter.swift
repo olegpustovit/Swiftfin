@@ -36,6 +36,12 @@ final class MediaProgressReporter {
         stop()
 
         self.item = item
+        if !item.baseItem.isLiveStream {
+            var hidden = StoredValues[.User.hiddenUpNextIDs]
+            hidden.remove(item.baseItem.seriesID ?? item.baseItem.id ?? "")
+            StoredValues[.User.hiddenUpNextIDs] = hidden
+            userSession.items.playbackDidStart()
+        }
         report(isStart: true)
 
         timer.sink { [weak self] in
@@ -54,6 +60,7 @@ final class MediaProgressReporter {
 
         guard let item else { return }
 
+        UXSignposts.poster.emitEvent("PlaybackStopped")
         self.item = nil
 
         var info = PlaybackStopInfo()
@@ -65,12 +72,50 @@ final class MediaProgressReporter {
         info.sessionID = item.playSessionID
 
         enqueue(Paths.reportPlaybackStopped(info))
+
+        guard !item.baseItem.isLiveStream, let itemID = item.baseItem.id else { return }
+
+        let position = info.positionTicks ?? 0
+        let reachedCredits = item.segments?.segments.contains {
+            $0.type == .outro && position >= $0.start.ticks
+        } == true
+        let data = PlaybackProgressSnapshot.userData(
+            item: item.baseItem,
+            positionTicks: position,
+            durationTicks: item.mediaSource.runTimeTicks ?? item.baseItem.runTimeTicks,
+            reachedCredits: reachedCredits
+        )
+        do {
+            try userSession.items.mergeUserData(
+                data,
+                fields: ["PlaybackPositionTicks", "PlayedPercentage", "Played", "LastPlayedDate"],
+                token: userSession.items.beginRequest()
+            )
+            let next = data.playbackPositionTicks == 0 && data.isPlayed == true ? mediaSession?.queue?.nextItem?.item : nil
+            userSession.items.playbackDidStop(itemID: itemID, next: next)
+            TopShelfBridge.update(session: userSession)
+        } catch {
+            logger.warning("Unable to reconcile playback locally: \(error.localizedDescription)")
+        }
+
+        // Follow the stop report in the same queue: fetching before it completes
+        // would overwrite the new position with the server's previous progress.
+        let session = userSession
+        reportQueue.enqueue { [logger] in
+            do {
+                _ = try await session.getFullItem(id: itemID)
+                session.items.libraryDidChange()
+            } catch {
+                logger.warning("Unable to reconcile stopped playback: \(error.localizedDescription)")
+            }
+        }
     }
 
     private func report(isStart: Bool = false) {
         guard let item else { return }
 
         var info = PlaybackStateInfo()
+        info.canSeek = mediaSession?.canSeek
         info.audioStreamIndex = item.selectedAudioStreamIndex
         info.isPaused = mediaSession?.playbackRequestStatus == .paused
         info.itemID = item.baseItem.id

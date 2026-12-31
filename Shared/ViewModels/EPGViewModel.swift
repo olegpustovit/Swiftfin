@@ -10,6 +10,7 @@ import Combine
 import Foundation
 import IdentifiedCollections
 import JellyfinAPI
+import Observation
 
 @Observable
 @StatefulObservable
@@ -133,7 +134,7 @@ final class EPGViewModel: ViewModel {
                     self.programs.removeAll()
                     self.hasNextChannelPage = false
 
-                case .updated, .libraryChanged:
+                case .updated, .libraryChanged, .playbackStopped:
                     break
                 }
             }
@@ -283,7 +284,7 @@ final class EPGViewModel: ViewModel {
         parameters.sortBy = [.startDate]
         parameters.userID = userSession.user.id
         let response = try await userSession.client.send(Paths.getLiveTvPrograms(parameters: parameters))
-        return try response.patches()
+        return try await response.patches()
     }
 
     private func endDate(startingAt startDate: Date) -> Date {

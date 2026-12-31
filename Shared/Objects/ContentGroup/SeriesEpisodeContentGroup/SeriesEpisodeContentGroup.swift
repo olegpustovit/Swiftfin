@@ -18,10 +18,10 @@ struct SeriesEpisodeContentGroup: ContentGroup, Identifiable {
     var playButtonItem: BaseItemDto?
 
     let id: String
-    let viewModel: PagingLibraryViewModel<SeasonViewModelLibrary>
+    var viewModel: PagingLibraryViewModel<SeasonViewModelLibrary>
 
     var _shouldBeResolved: Bool {
-        viewModel.elements.isNotEmpty
+        viewModel.elements.isNotEmpty || viewModel.state != .content
     }
 
     init(
@@ -48,7 +48,7 @@ struct SeriesEpisodeContentGroup: ContentGroup, Identifiable {
         @State
         private var selection: PagingLibraryViewModel<EpisodeLibrary>.ID?
 
-        let viewModel: PagingLibraryViewModel<SeasonViewModelLibrary>
+        var viewModel: PagingLibraryViewModel<SeasonViewModelLibrary>
 
         private var selectedSeasonViewModel: PagingLibraryViewModel<EpisodeLibrary>? {
             viewModel.elements.first { $0.id == selection }
@@ -87,7 +87,11 @@ struct SeriesEpisodeContentGroup: ContentGroup, Identifiable {
         @ContentBuilder
         var body: some View {
             Group {
-                if let selectedSeasonViewModel {
+                if viewModel.state == .error, viewModel.elements.isEmpty {
+                    StateContainer(phase: .failed(viewModel.error ?? ErrorMessage(L10n.unknownError)), retry: viewModel.refresh) {
+                        EmptyView()
+                    } placeholder: { PosterRowSkeleton(isLandscape: true) }
+                } else if let selectedSeasonViewModel {
                     SeasonEpisodesView(
                         playButtonItem: playButtonItem,
                         seasonViewModel: selectedSeasonViewModel

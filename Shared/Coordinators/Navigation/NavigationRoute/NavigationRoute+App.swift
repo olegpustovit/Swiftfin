@@ -19,25 +19,6 @@ extension NavigationRoute {
         }
     }
 
-    #if os(iOS)
-    static var appPermissions: NavigationRoute {
-        NavigationRoute(
-            id: "app-permissions"
-        ) {
-            AppPermissionsView()
-        }
-    }
-
-    static func jellyfinWebPage(_ path: String, queryItems: [URLQueryItem] = []) -> NavigationRoute {
-        NavigationRoute(
-            id: "jellyfin-web-page",
-            style: .sheet
-        ) {
-            JellyfinWebView(path: path, queryItems: queryItems)
-        }
-    }
-    #endif
-
     static var appIconSelector: NavigationRoute {
         NavigationRoute(
             id: "app-icon-selector"

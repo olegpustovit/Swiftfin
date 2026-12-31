@@ -22,10 +22,10 @@ extension ItemView {
         @AdaptiveLayout
         private var viewLayout
 
-        @EnvironmentObject
-        private var focusCoordinator: FocusCoordinator
+        @Environment(FocusCoordinator.self)
+        private var focusCoordinator
 
-        @ObservedObject
+        @Bindable
         var provider: ItemContentGroupProvider
 
         let groups: [any ContentGroup]
@@ -93,14 +93,10 @@ extension ItemView {
                 }
 
                 Group {
-                    #if os(tvOS)
                     CollectionHStackFocusScope {
                         scrollView
                             .scrollClipDisabled()
                     }
-                    #else
-                    scrollView
-                    #endif
                 }
                 .trackingFrame(for: .scrollView)
                 .ignoresSafeArea(.container, edges: viewLayout.value(standard: [], large: isEnhanced ? .all : [.horizontal, .top]))

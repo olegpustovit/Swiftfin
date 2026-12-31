@@ -65,7 +65,7 @@ struct ItemActionButtons: View {
 
     static let maximumButtons = 4
 
-    @ObservedObject
+    @Bindable
     var provider: ItemContentGroupProvider
 
     let buttons: [ItemActionButton]
@@ -112,10 +112,6 @@ struct ItemActionButtons: View {
             provider.item.canEditSubtitles
         case .delete:
             provider.item.canDelete == true
-        #if os(iOS)
-        case .editMetadata:
-            provider.item.canEditMetadata
-        #endif
         }
     }
 
@@ -171,10 +167,6 @@ struct ItemActionButtons: View {
                 Subtitles()
             case .delete:
                 Delete()
-            #if os(iOS)
-            case .editMetadata:
-                Edit()
-            #endif
             }
         }
         .symbolRenderingMode(.monochrome)
@@ -211,7 +203,7 @@ struct ItemActionButtons: View {
                 }
             }
             .frame(height: viewLayout.controlHeight)
-            .environmentObject(provider)
+            .environment(provider)
             .buttonBorderShape(.capsule)
             .buttonStyle(BasicHoverButtonStyle())
             .font(.title3)
@@ -246,7 +238,7 @@ extension ItemActionButtons {
 
     struct MenuContent: View {
 
-        @ObservedObject
+        @Bindable
         var provider: ItemContentGroupProvider
 
         let buttons: [ItemActionButton]
@@ -269,7 +261,7 @@ extension ItemActionButtons {
                     content: ItemActionButtons.view(for:)
                 )
             }
-            .environmentObject(provider)
+            .environment(provider)
             .withViewContext(.isInMenu)
             .symbolRenderingMode(.monochrome)
             .foregroundStyle(.primary)

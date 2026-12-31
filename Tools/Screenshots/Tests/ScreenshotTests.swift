@@ -19,10 +19,7 @@ final class ScreenshotTests: XCTestCase {
         let app = XCUIApplication()
 
         setupSnapshot(app)
-
-        #if os(iOS)
-        XCUIDevice.shared.orientation = UIDevice.isPad ? .landscapeLeft : .portrait
-        #endif
+        app.launchArguments += ["-navigationDiagnostics"]
 
         app.launch()
 
@@ -31,8 +28,8 @@ final class ScreenshotTests: XCTestCase {
         robot.signIn(to: "https://demo.jellyfin.org/stable", username: "demo")
         robot.home().screenshot("Home")
 
-        robot.media()
-            .screenshot("Media")
+        XCUIRemote.shared.press(.menu)
+        robot.screenshot("TabBar")
             .library("Movies")
             .screenshot("Library")
             .item("Caminandes: Llama Drama")

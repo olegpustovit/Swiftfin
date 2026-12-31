@@ -11,7 +11,7 @@ import SwiftUI
 
 struct EditRecordingView: View {
 
-    @ObservedObject
+    @Bindable
     private var viewModel: RecordingTimerViewModel
 
     @Router
@@ -154,6 +154,6 @@ struct EditRecordingView: View {
                 router.dismiss()
             }
         }
-        .errorMessage($viewModel.error)
+        .actionErrors(viewModel.core.errorPublisher)
     }
 }

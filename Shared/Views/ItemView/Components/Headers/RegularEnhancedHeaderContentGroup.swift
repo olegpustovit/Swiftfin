@@ -30,7 +30,7 @@ extension ItemView {
             @Environment(\.layoutDirection)
             private var layoutDirection
 
-            @ObservedObject
+            @Bindable
             var provider: ItemContentGroupProvider
 
             @StoredValue(.User.itemViewAttributes)

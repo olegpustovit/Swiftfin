@@ -15,7 +15,7 @@ import UIKit
 extension UserSessionManager {
 
     func observeSocketCommands() {
-        $currentSession
+        sessionChanges
             .map { session -> AnyPublisher<PlayRequest, Never> in
                 session?.serverSocketManager.playCommands ?? Combine.Empty<PlayRequest, Never>().eraseToAnyPublisher()
             }
@@ -27,7 +27,7 @@ extension UserSessionManager {
             }
             .store(in: &cancellables)
 
-        $currentSession
+        sessionChanges
             .map { session -> AnyPublisher<PlaystateRequest, Never> in
                 session?.serverSocketManager.playstateCommands ?? Combine.Empty<PlaystateRequest, Never>().eraseToAnyPublisher()
             }
@@ -39,7 +39,7 @@ extension UserSessionManager {
             }
             .store(in: &cancellables)
 
-        $currentSession
+        sessionChanges
             .map { session -> AnyPublisher<GeneralCommand, Never> in
                 session?.serverSocketManager.generalCommands ?? Combine.Empty<GeneralCommand, Never>().eraseToAnyPublisher()
             }
@@ -242,21 +242,12 @@ extension UserSessionManager {
                 }
 
                 let entry = try await userSession.getFullItem(id: itemID)
-                guard let urlString = entry.value?.remoteTrailers?.first?.url else { return }
-
-                #if os(tvOS)
-                guard let externalURL = ExternalTrailerURL(string: urlString),
+                guard let urlString = entry.value?.remoteTrailers?.first?.url,
+                      let externalURL = ExternalTrailerURL(string: urlString),
                       externalURL.canBeOpened
                 else { return }
 
                 await UIApplication.shared.open(externalURL.deepLink)
-                #else
-                guard let url = URL(string: urlString),
-                      UIApplication.shared.canOpenURL(url)
-                else { return }
-
-                await UIApplication.shared.open(url)
-                #endif
             } catch {
                 logger.error(
                     "Unable to play trailers from socket command",

@@ -12,18 +12,14 @@ extension ItemActionButtons {
 
     struct Subtitles: View {
 
-        @EnvironmentObject
-        private var provider: ItemContentGroupProvider
+        @Environment(ItemContentGroupProvider.self)
+        private var provider
 
         @Router
         private var router
 
         private func action() {
-            #if os(iOS)
-            router.route(to: .editSubtitles(item: provider.item))
-            #else
             router.route(to: .searchSubtitle(viewModel: .init(item: provider.item)))
-            #endif
         }
 
         @ContentBuilder

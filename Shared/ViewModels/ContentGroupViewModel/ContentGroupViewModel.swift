@@ -8,6 +8,7 @@
 
 import Combine
 import Foundation
+import Observation
 
 @Observable
 @StatefulObservable
@@ -134,12 +135,26 @@ final class ContentGroupViewModel<Provider: ContentGroupProvider>: ViewModel {
     }
 
     private func fullRefresh() async throws {
+        let interval = UXSignposts.poster.beginInterval("ContentGroups", id: UXSignposts.poster.makeSignpostID())
+        defer { UXSignposts.poster.endInterval("ContentGroups", interval) }
         let newGroups = try await provider.makeGroups(environment: provider.environment)
         try Task.checkCancellation()
 
-        await refreshViewModels(in: newGroups, inBackground: false)
-        try Task.checkCancellation()
+        // A deterministic group ID also owns its model and loaded pagination.
+        // Recreating a row model would discard pages even if SwiftUI kept its view.
+        let previous = Dictionary(candidateGroups.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let retained = newGroups.compactMap { group in
+            previous[group.id].map { group.preservingViewModel(from: $0) }
+        }
+        let inserted = newGroups.filter { previous[$0.id] == nil }
+        candidateGroups = newGroups.map { group in
+            previous[group.id].map { group.preservingViewModel(from: $0) } ?? group
+        }
 
-        candidateGroups = newGroups
+        // Publish every row first; each model independently resolves content or retry.
+        async let refreshRetained: Void = refreshViewModels(in: retained, inBackground: true)
+        async let refreshInserted: Void = refreshViewModels(in: inserted, inBackground: false)
+        _ = await (refreshRetained, refreshInserted)
+        try Task.checkCancellation()
     }
 }

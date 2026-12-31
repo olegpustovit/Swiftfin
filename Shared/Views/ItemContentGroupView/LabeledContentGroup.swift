@@ -19,7 +19,7 @@ struct LabeledContentGroup: ContentGroup {
         value: String
     ) {
         self.displayTitle = title
-        self.id = UUID().uuidString
+        self.id = "information.\(title)"
         self.value = value
     }
 

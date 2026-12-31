@@ -25,24 +25,17 @@ struct AppSettingsView: View {
     @Default(.signOutOnClose)
     private var signOutOnClose
 
-    #if os(iOS)
-    @Default(.appAppearance)
-    private var appearance
-    #endif
-
     @Router
     private var router
 
     @StoredValue(.Server.servers)
     private var servers
 
-    #if os(tvOS)
     private var selectedServer: ServerState? {
         servers.first { server in
             selectUserAllServersSplashscreen == .server(id: server.id)
         }
     }
-    #endif
 
     @ContentBuilder
     private var serverPicker: some View {
@@ -66,32 +59,16 @@ struct AppSettingsView: View {
                 }
             }
 
-            #if os(iOS)
-            Section(L10n.customize) {
-                ChevronButton(L10n.appIcon) {
-                    router.route(to: .appIconSelector)
-                }
-
-                if !selectUserUseSplashscreen {
-                    Picker(
-                        L10n.appearance,
-                        selection: $appearance
-                    )
-                }
-            }
-            #else
             // Section(L10n.customize) {
             //     ChevronButton(L10n.appIcon) {
             //         router.route(to: .appIconSelector)
             //     }
             // }
-            #endif
 
             Section {
                 Toggle(L10n.useSplashscreen, isOn: $selectUserUseSplashscreen)
 
                 if selectUserUseSplashscreen {
-                    #if os(tvOS)
                     ListRowMenu(L10n.servers) {
                         if selectUserAllServersSplashscreen == .all {
                             Label(L10n.random, systemImage: "dice.fill")
@@ -103,9 +80,6 @@ struct AppSettingsView: View {
                     } content: {
                         serverPicker
                     }
-                    #else
-                    serverPicker
-                    #endif
                 }
             } header: {
                 Text(L10n.splashscreen)

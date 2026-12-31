@@ -8,19 +8,9 @@
 
 import Foundation
 
-protocol BaseItemPatchProvider: Encodable {
+protocol BaseItemPatchProvider: Encodable, Sendable {
 
     associatedtype Patches: RandomAccessCollection<ItemPatch>
 
     func patches(from object: Any, scope: ItemPatch.Scope) throws -> Patches
-}
-
-extension BaseItemPatchProvider {
-
-    /// Provide a patch from the current value
-    func patches(scope: ItemPatch.Scope = .partial) throws -> Patches {
-        let data = try JSONEncoder().encode(self)
-        let object = try JSONSerialization.jsonObject(with: data)
-        return try patches(from: object, scope: scope)
-    }
 }

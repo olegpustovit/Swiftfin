@@ -33,16 +33,16 @@ final class LibraryPageState {
     private var serverItemCount: Int?
     private var totalRows: Int?
 
-    func items(from response: Response<BaseItemDtoQueryResult>) throws -> [ItemPatch] {
+    func items(from response: Response<BaseItemDtoQueryResult>) async throws -> [ItemPatch] {
         serverItemCount = response.value.items?.count ?? 0
         totalRows = response.value.totalRecordCount
-        return try response.patches()
+        return try await response.patches()
     }
 
-    func items(from response: Response<[BaseItemDto]>) throws -> [ItemPatch] {
+    func items(from response: Response<[BaseItemDto]>) async throws -> [ItemPatch] {
         serverItemCount = response.value.count
         totalRows = response.value.count
-        return try response.patches()
+        return try await response.patches()
     }
 
     /// Server offsets count rows that may be filtered out before they reach the collection
@@ -68,6 +68,7 @@ protocol PagingLibrary<Element> {
 
     var environment: Environment? { get }
     var hasNextPage: Bool { get }
+    var defersRefreshDuringPlayback: Bool { get }
     var parent: Parent { get }
 
     func retrievePage(
@@ -81,6 +82,8 @@ protocol PagingLibrary<Element> {
 
     /// Reloads when user data can change this library's membership or ordering
     func shouldRefreshForUserDataChange(environment: Environment) -> Bool
+
+    func elementsAfterPlaybackStop(_ elements: [Element], itemID: String, next: ItemEntry?) -> [Element]
 
     @ContentBuilder
     func makeLibraryBody(
@@ -111,6 +114,14 @@ extension PagingLibrary where Element: LibraryElement {
 }
 
 extension PagingLibrary {
+
+    var defersRefreshDuringPlayback: Bool {
+        false
+    }
+
+    func elementsAfterPlaybackStop(_ elements: [Element], itemID: String, next: ItemEntry?) -> [Element] {
+        elements
+    }
 
     func includes(_ element: Element, environment: Environment) -> Bool {
         true

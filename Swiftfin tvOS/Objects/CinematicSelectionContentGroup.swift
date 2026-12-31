@@ -12,7 +12,7 @@ import SwiftUI
 struct CinematicSelectionContentGroup: ContentGroup {
 
     let id = "cinematic-selection"
-    let viewModel: CinematicSelectionContentGroupViewModel
+    var viewModel: CinematicSelectionContentGroupViewModel
 
     var _shouldBeResolved: Bool {
         viewModel.hasContent
@@ -41,7 +41,10 @@ struct CinematicSelectionContentGroup: ContentGroup {
         @Router
         private var router
 
-        let viewModel: CinematicSelectionContentGroupViewModel
+        @PlayMedia
+        private var playMedia
+
+        var viewModel: CinematicSelectionContentGroupViewModel
 
         private var parentFrame: CGRect {
             frameForParentView[.scrollView, default: .zero].frame
@@ -69,36 +72,14 @@ struct CinematicSelectionContentGroup: ContentGroup {
             let items = viewModel.hasResumeItems ? viewModel.resumeViewModel.elements.elements : viewModel.recentlyAddedViewModel.elements
                 .elements
 
-            CinematicItemSelector(
-                items: items
-            ) { item in
-                router.route(to: .item(item: item.snapshot))
-            } topContent: { item in
-                ImageView(itemSelectorImageSource(for: item.snapshot))
-                    .image { image in
-                        image
-                            .resizable()
-                            .aspectRatio(contentMode: .fit)
-                            .frame(height: CinematicSelectionLayout.logoMaxHeight)
-                    }
-                    .placeholder { _ in
-                        EmptyView()
-                    }
-                    .failure {
-                        Text(item.displayTitle)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .font(.largeTitle)
-                            .fontWeight(.semibold)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
-                            .foregroundStyle(.primary)
-                    }
-                    .edgePadding(.horizontal)
-            }
-            .preference(
-                key: ContentGroupCustomizationKey.self,
-                value: .ignoreSafeAreaTop
-            )
+            CinematicHero(items: items)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(viewModel.hasResumeItems ? L10n.continue : L10n.recentlyAdded)
+                .accessibilityIdentifier("homeHero")
+                .preference(
+                    key: ContentGroupCustomizationKey.self,
+                    value: .ignoreSafeAreaTop
+                )
         }
     }
 }
@@ -106,10 +87,10 @@ struct CinematicSelectionContentGroup: ContentGroup {
 struct CinematicRecentlyAddedContentGroup: ContentGroup {
 
     let id = "cinematic-recently-added"
-    let viewModel: CinematicSelectionContentGroupViewModel
+    var viewModel: CinematicSelectionContentGroupViewModel
 
     var _shouldBeResolved: Bool {
-        viewModel.hasResumeItems && viewModel.recentlyAddedViewModel.elements.isNotEmpty
+        viewModel.recentlyAddedViewModel.elements.isNotEmpty || viewModel.recentlyAddedViewModel.state != .content
     }
 
     @ContentBuilder
@@ -121,12 +102,29 @@ struct CinematicRecentlyAddedContentGroup: ContentGroup {
     }
 }
 
+struct CinematicUpNextContentGroup: ContentGroup {
+
+    let id = "home.up-next"
+    var viewModel: CinematicSelectionContentGroupViewModel
+
+    var _shouldBeResolved: Bool {
+        viewModel.hasResumeItems || viewModel.resumeViewModel.state != .content
+    }
+
+    @ContentBuilder
+    func body(with viewModel: CinematicSelectionContentGroupViewModel) -> some View {
+        PosterHStackLibrarySection(group: viewModel.resumeGroup, viewModel: viewModel.resumeViewModel)
+            .withViewContext(.isInResume)
+            .accessibilityIdentifier("upNext")
+    }
+}
+
 @Observable
 final class CinematicSelectionContentGroupViewModel: ViewModel, WithRefresh {
 
     struct Background: WithRefresh {
 
-        let viewModel: CinematicSelectionContentGroupViewModel
+        var viewModel: CinematicSelectionContentGroupViewModel
 
         func refresh() {
             Task { await refresh() }
@@ -140,7 +138,11 @@ final class CinematicSelectionContentGroupViewModel: ViewModel, WithRefresh {
     }
 
     let recentlyAddedGroup: PosterGroup<RecentlyAddedLibrary>
-    let resumeViewModel: PagingLibraryViewModel<ResumeItemsLibrary>
+    let resumeGroup: PosterGroup<ResumeItemsLibrary>
+
+    var resumeViewModel: PagingLibraryViewModel<ResumeItemsLibrary> {
+        resumeGroup.viewModel
+    }
 
     var background: Background {
         Background(viewModel: self)
@@ -162,7 +164,13 @@ final class CinematicSelectionContentGroupViewModel: ViewModel, WithRefresh {
         resumeLibrary: ResumeItemsLibrary,
         recentlyAddedLibrary: RecentlyAddedLibrary
     ) {
-        self.resumeViewModel = PagingLibraryViewModel(library: resumeLibrary, pageSize: 20)
+        self.resumeGroup = PosterGroup(
+            id: "home.up-next",
+            library: resumeLibrary,
+            displayTitle: L10n.nextUp,
+            posterDisplayType: .landscape,
+            environment: .init(playsItemsOnSelection: true, viewContext: .isInResume)
+        )
         self.recentlyAddedGroup = PosterGroup(library: recentlyAddedLibrary)
 
         super.init()

@@ -6,30 +6,71 @@
 // Copyright (c) 2026 Jellyfin & Jellyfin Contributors
 //
 
+import FactoryKit
 import SwiftUI
 
 struct RootView: View {
 
-    @StateObject
+    @Environment(\.accessibilityReduceMotion)
+    private var reduceMotion
+
+    @LazyState
     private var rootCoordinator: RootCoordinator = .init()
 
     @ContentBuilder
     var body: some View {
-        ZStack {
-            switch rootCoordinator.state {
-            case .initial:
-                ProgressView()
-            case .error:
-                ErrorView(error: rootCoordinator.error ?? ErrorMessage(L10n.unknownError))
-            case .ready:
-                UserSessionRootView()
-            }
+        StateContainer(phase: phase, retry: rootCoordinator.start) {
+            UserSessionRootView()
+        } placeholder: {
+            ScreenSkeleton()
         }
-        .animation(.linear(duration: 0.1), value: rootCoordinator.state)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: rootCoordinator.state)
         .task {
             rootCoordinator.start()
         }
+        .modifier(DeepLinkReceiver(isReady: rootCoordinator.state == .ready))
         .modifier(RootContainerModifier())
+    }
+
+    private var phase: ViewPhase {
+        switch rootCoordinator.state {
+        case .initial: .loading
+        case .error: .failed(rootCoordinator.error ?? ErrorMessage(L10n.unknownError))
+        case .ready: .content
+        }
+    }
+}
+
+/// Capture launch URLs before startup has constructed the signed-in shell.
+private struct DeepLinkReceiver: ViewModifier {
+
+    @Environment(\.localUserAuthenticationAction)
+    private var authenticationAction
+
+    @Injected(\.userSessionManager)
+    private var userSessionManager
+
+    @State
+    private var pendingURL: URL?
+
+    let isReady: Bool
+
+    private var canRoute: Bool {
+        isReady && userSessionManager.state != .initial
+    }
+
+    @ContentBuilder
+    func body(content: Content) -> some View {
+        content
+            .onOpenURL { pendingURL = $0 }
+            .task(id: canRoute ? pendingURL : nil) {
+                guard canRoute, let url = pendingURL, let authenticationAction else { return }
+
+                await userSessionManager.handleOpenURL(url, authenticationAction: authenticationAction)
+                if pendingURL == url {
+                    pendingURL = nil
+                }
+            }
     }
 }
 
@@ -37,22 +78,9 @@ private struct RootContainerModifier: ViewModifier {
 
     @ContentBuilder
     func body(content: Content) -> some View {
-        Group {
-            #if os(iOS)
-            PreferencesView {
-                content
-                    .supportedOrientations(UIDevice.isPhone ? .portrait : .all)
-                    .modifier(LocalUserAuthenticationModifier())
-            }
-            .ignoresSafeArea()
+        content
+            .modifier(LocalUserAuthenticationModifier())
             .modifier(OverlayToastModifier())
-            .trackingFrame(for: .layoutContainer)
-            #else
-            content
-                .modifier(LocalUserAuthenticationModifier())
-                .modifier(OverlayToastModifier())
-            #endif
-        }
-        .modifier(ThemePreferencesModifier())
+            .modifier(ThemePreferencesModifier())
     }
 }

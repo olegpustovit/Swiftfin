@@ -1,6 +1,6 @@
 # Player Differences
 
-Swiftfin offers two player engines: **MPV** and **AVPlayer**. MPV is the default and is recommended for the broadest compatibility.
+Swiftfin offers two player engines: **MPV** and **AVPlayer**. AVPlayer with the native tvOS interface is the default. MPV remains available for formats that need its decoding support.
 
 - Formats listed below are supported for direct playback but may be repackaged based on container.
 - Some popular/modern formats are tracked below but an engine's device profile may define more formats. If your media cannot play and isn't listed below, either check the device profile or transcode.
@@ -23,7 +23,7 @@ Swiftfin offers two player engines: **MPV** and **AVPlayer**. MPV is the default
 | Chapters & Trickplay      | ✅     | ✅        |
 | Framerate Matching (tvOS) | ❌     | ✅        |
 | HDR to SDR Tone Mapping   | ✅ [1] | ✅ [1]    |
-| Picture-in-Picture (iOS)  | ✅     | ✅        |
+| Native tvOS Picture-in-Picture | — | Enabled; device verification pending |
 | AirPlay Video             | ❌ [2] | ✅        |
 | Energy Consumption        | 🔶 [3] | ✅        |
 
@@ -145,7 +145,7 @@ Swiftfin offers two player engines: **MPV** and **AVPlayer**. MPV is the default
 
 Jellyfin chooses subtitles first. Your device's caption settings can adjust that choice. Manual choices, including Off, take priority.
 
-On iOS, find **Closed Captions + SDH** and **Automatic Subtitles → When Languages Don’t Match** under **Settings → Accessibility → Subtitles & Captioning**.
+Apple TV’s system caption preferences can affect automatic selection. The native player’s **Subtitles** menu also exposes the server’s available tracks, including external and forced tracks.
 
 These examples assume English language preferences, available tracks, and no remembered or manual choice. Full subtitles cover all dialogue and forced subtitles usually translate short sections.
 

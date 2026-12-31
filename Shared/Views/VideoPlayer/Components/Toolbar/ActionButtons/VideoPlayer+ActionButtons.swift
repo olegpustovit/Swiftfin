@@ -30,24 +30,13 @@ extension VideoPlayer.PlaybackControls.Toolbar {
         @Environment(MediaSession.self)
         private var mediaSession
 
-        #if os(iOS)
-        @Default(.Experimental.chromecast)
-        private var isChromecastEnabled
-        #endif
-
         @FocusState
         private var focusedButton: String?
 
         private func resolvedActionButtons(_ rawButtons: [VideoPlayerActionButton]) -> [VideoPlayerActionButton] {
             var filteredButtons = rawButtons
 
-            #if os(iOS)
-            if !isChromecastEnabled {
-                filteredButtons.removeAll(equalTo: .playbackDestination)
-            }
-            #elseif os(tvOS)
             filteredButtons.removeAll(equalTo: .pictureInPicture)
-            #endif
             if mediaSession.isRemotePlayback {
                 filteredButtons.removeAll { $0 == .aspectFill || $0 == .pictureInPicture }
             }
@@ -144,12 +133,6 @@ extension VideoPlayer.PlaybackControls.Toolbar {
                 SleepTimerMenu()
             case .subtitles:
                 Subtitles()
-            #if os(iOS)
-            case .gestureLock:
-                GestureLock()
-            case .playbackDestination:
-                PlaybackDestination()
-            #endif
             case .subtitleOffset:
                 SubtitleOffset()
             }

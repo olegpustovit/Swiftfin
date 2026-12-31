@@ -11,11 +11,7 @@ import SwiftUI
 
 extension CustomizeSettingsView {
 
-    #if os(tvOS)
     typealias PlatformPicker = ListRowMenu
-    #else
-    typealias PlatformPicker = Picker
-    #endif
 
     struct ItemSection: View {
 

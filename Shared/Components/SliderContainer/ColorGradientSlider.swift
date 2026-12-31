@@ -27,7 +27,6 @@ struct ColorGradientSlider: View {
             total: 255
         )
         .sliderContainerStyle(.colorGradient(color: color.wrappedValue, component: component))
-        #if os(tvOS)
         .onMoveCommand { direction in
             let step: CGFloat = 5
 
@@ -48,6 +47,5 @@ struct ColorGradientSlider: View {
                 break
             }
         }
-        #endif
     }
 }

@@ -1,6 +1,6 @@
 # Apple TV Fork: Scope, Plan, and Status
 
-This fork of Swiftfin (`appletv-native` branch) focuses on making the tvOS app feel like a first-party Apple TV app.
+This fork of Swiftfin (`tvos-only` branch) focuses on making the tvOS app feel like a first-party Apple TV app.
 
 ## Scope
 
@@ -21,10 +21,12 @@ This fork of Swiftfin (`appletv-native` branch) focuses on making the tvOS app f
 | 13 | Performance | Large PNG encodes for system artwork. | JPEG artwork for `externalMetadata`. | Done |
 | 14 | Signing | Upstream ships without a team. | `XcodeConfig/DevelopmentTeam.xcconfig` (git-ignored) sets the team and bundle ID; `Scripts/install-appletv.sh` builds, signs, installs, and launches on a paired Apple TV. | Done |
 
-### Out of scope (follow-ups)
+### UX audit implementation
 
-- Top Shelf extension (needs an App Group shared with the main app).
-- Picture in Picture from the native player (disabled to keep the session lifecycle simple).
+Top Shelf and native Picture in Picture are now implemented. Physical-device verification remains open. The complete audit and evidence are tracked in [ux-audit-implementation.md](ux-audit-implementation.md).
+
+### Follow-ups outside the audit
+
 - Trickplay thumbnails while scrubbing in the native player (AVKit only uses HLS I-frame playlists, which Jellyfin does not produce).
 
 ## Testing
@@ -35,7 +37,28 @@ This fork of Swiftfin (`appletv-native` branch) focuses on making the tvOS app f
 - switch subtitles (incl. server rebuild) and audio (Japanese 5.1 AC3 → server rebuild), keep position and other selection
 - subtitles off
 - leave with Menu: playback stops, resume position saved
-- episodes: **Next Episode** contextual action advances the queue
+- episodes: the queue starts the next episode automatically after playback ends
+- subtitle cues match AVPlayer's playback clock after backward/forward seeks, language changes, and subtitles off
+
+On Jellyfin versions before 13, the native player requests MPEG-TS for compatible H.264 streams with
+text subtitles. These servers supply MPEG-TS timestamps in their WebVTT playlists even when delivering
+fMP4 video. Direct play and native HEVC/HDR capabilities are preserved. The workaround is covered by
+both device-profile and timed-cue regression tests.
+
+The Apple TV home carousel resumes partially watched titles and plays the server's Next Up episode
+directly after a completed episode. Explicit audio and subtitle choices, including subtitles Off, are
+remembered on this device for each Jellyfin account and show. The app matches tracks by language and
+labels when the episode uses different track numbers.
+
+The timed-cue test reads a debug-only accessibility diagnostic enabled by the test launch argument
+`-playbackDiagnostics`. It observes the native legible output and engine clock; it does not infer subtitle
+timing from the server's selected-track index. This diagnostic is compiled out of Release builds.
+Generated fixture resume points and watched flags on the designated test account are reset before each test.
+
+`PlaybackRegressionTests` compiles the app's production timeline, caption replay window, track map, and
+chapter artwork code into the runner. It covers coalesced seeks, superseded completions, failed seeks,
+timeline bounds, replay cue transitions/timeouts, transcoded audio mapping, HLS/external subtitle
+mapping, and bounded thumbnail dimensions. `make test` runs both test classes sequentially.
 
 Run against the local test server (`make setup` creates it in `.testserver/`):
 
@@ -62,7 +85,7 @@ In the app, connect to `http://localhost:8096` and sign in as `demo` (no passwor
 |---|---|
 | `make setup` | One-time toolchain, simulator, and test server setup (safe to re-run) |
 | `make run` | Start the server, build Debug, install and launch in the "Swiftfin Apple TV" simulator |
-| `make test` | Native player UI tests (`NativePlaybackTests`) |
+| `make test` | Native player UI tests and playback regression tests |
 | `make device` | Build Release, sign, install, and launch on a paired Apple TV |
 | `make testflight` | Archive and upload a build to TestFlight |
 | `make server` / `server-stop` / `server-status` / `server-reset` | Manage the test server |
@@ -84,6 +107,7 @@ PRODUCT_BUNDLE_IDENTIFIER = com.example.swiftfinx
 
 ## TestFlight
 
-`make testflight` archives a Release build (build number = timestamp) and uploads it to App Store Connect.
+`make testflight` first requires the playback tests to pass, then archives a Release build
+(build number = timestamp) and uploads it to App Store Connect.
 It signs in with the Apple ID in Xcode → Settings → Accounts, or an API key via `ASC_KEY_ID` + `ASC_ISSUER_ID`.
 The app record (tvOS, bundle ID `com.microapps.swiftfinx`) must exist in App Store Connect.

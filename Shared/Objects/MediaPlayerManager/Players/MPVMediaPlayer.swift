@@ -63,10 +63,6 @@ final class MPVMediaPlayer {
 
     @ObservationIgnored
     private var automaticPiPRequested = false
-    #if os(iOS)
-    @ObservationIgnored
-    private var automaticPiPObservation: AnyCancellable?
-    #endif
 
     init() {
         let logger = Logger.swiftfin()
@@ -87,10 +83,6 @@ final class MPVMediaPlayer {
 
             logger.log(level: level, "mpv [\(message.prefix)]: \(Self.redacted(message.message))")
         }
-
-        #if os(iOS)
-        automaticPiPObservation = observeAutomaticPictureInPicture()
-        #endif
     }
 
     isolated deinit {

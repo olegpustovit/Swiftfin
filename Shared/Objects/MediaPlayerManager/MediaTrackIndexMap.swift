@@ -27,6 +27,37 @@ struct MediaTrackIndexMap: Equatable {
         playerIndexesByJellyfinIndex[jellyfinIndex] = playerIndex
     }
 
+    /// Only tracks actually carried by AVPlayer's asset may be matched to its selection groups.
+    /// A transcoded asset carries the negotiated audio track; sidecars and burned captions
+    /// are not selectable options in the asset.
+    static func avPlayerStreams(
+        from streams: [MediaStream],
+        isTranscoding: Bool,
+        selectedAudioStreamIndex: Int?
+    ) -> [MediaStream] {
+        streams.filter { stream in
+            guard let index = stream.index, index >= 0 else { return false }
+
+            switch stream.type {
+            case .audio:
+                return stream.isExternal != true && (!isTranscoding || index == selectedAudioStreamIndex)
+
+            case .subtitle:
+                switch stream.deliveryMethod {
+                case .hls:
+                    return true
+                case .external, .encode, .drop:
+                    return false
+                case .embed, nil:
+                    return stream.isExternal != true
+                }
+
+            default:
+                return false
+            }
+        }
+    }
+
     /// Maps Jellyfin stream indexes to positions in each player track array.
     /// Embedded tracks keep their order, while transcoding exposes only the selected audio track.
     /// Sidecar subtitles are resolved after loading.

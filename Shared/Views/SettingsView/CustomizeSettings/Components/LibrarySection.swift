@@ -13,11 +13,7 @@ extension CustomizeSettingsView {
 
     struct LibrarySection: View {
 
-        #if os(tvOS)
         typealias PlatformPicker = ListRowMenu
-        #else
-        typealias PlatformPicker = Picker
-        #endif
 
         @AdaptiveLayout
         private var viewLayout

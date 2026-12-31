@@ -13,9 +13,8 @@ struct DeepLink: Equatable {
     enum Destination: Equatable {
 
         case item(id: String)
-
-        // TODO: able to launch library by ID without item pre-retrieval?
-//        case library(id: String)
+        case play(id: String)
+        case library(id: String)
     }
 
     let serverID: String
@@ -23,24 +22,60 @@ struct DeepLink: Equatable {
     let destination: Destination
 
     init?(_ url: URL) {
-        guard let match = url.absoluteString.wholeMatch(
-            of: /^(?:swiftfin|jellyfin):\/\/(?<serverID>[A-Za-z0-9-]+)\/(?<userID>[A-Za-z0-9-]+)\/(?<destinationType>item|library)\/(?<destinationID>[A-Za-z0-9-]+)\/?$/
-        ) else { return nil }
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let scheme = components.scheme?.lowercased(),
+              ["swiftfinx", "swiftfin", "jellyfin"].contains(scheme),
+              components.fragment == nil,
+              components.port == nil,
+              components.user == nil,
+              components.password == nil,
+              let host = components.host else { return nil }
 
-        self.serverID = String(match.output.serverID)
-        self.userID = String(match.output.userID)
+        let path = components.path.split(separator: "/").map(String.init)
+        let kind: String
+        let itemID: String
 
-        self.destination = .item(id: String(match.output.destinationID))
+        if ["item", "play", "library"].contains(host) {
+            guard path.count == 1 else { return nil }
+
+            let server = components.queryItems?.filter { $0.name == "server" } ?? []
+            let user = components.queryItems?.filter { $0.name == "user" } ?? []
+            guard server.count == 1,
+                  user.count == 1,
+                  let serverID = server.first?.value,
+                  let userID = user.first?.value,
+                  Self.validID(serverID),
+                  Self.validID(userID) else { return nil }
+
+            self.serverID = serverID
+            self.userID = userID
+            kind = host
+            itemID = path[0]
+        } else {
+            guard path.count == 3,
+                  components.query == nil,
+                  Self.validID(host),
+                  Self.validID(path[0]) else { return nil }
+
+            self.serverID = host
+            self.userID = path[0]
+            kind = path[1]
+            itemID = path[2]
+        }
+
+        guard Self.validID(itemID) else { return nil }
+
+        switch kind {
+        case "item": destination = .item(id: itemID)
+        case "play": destination = .play(id: itemID)
+        case "library": destination = .library(id: itemID)
+        default: return nil
+        }
     }
 
-    @MainActor
-    func route() -> NavigationRoute {
-        switch destination {
-        case let .item(id):
-            .item(id: id)
-//        case let .library(id):
-//            let library = try await getItem(id: id, userSession: session)
-//            return .library(viewModel: ItemLibraryViewModel(parent: library))
+    private static func validID(_ value: String) -> Bool {
+        !value.isEmpty && value.utf8.allSatisfy {
+            (48 ... 57).contains($0) || (65 ... 90).contains($0) || (97 ... 122).contains($0) || $0 == 45 || $0 == 95
         }
     }
 }

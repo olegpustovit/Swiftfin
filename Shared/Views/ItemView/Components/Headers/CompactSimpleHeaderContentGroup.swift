@@ -22,7 +22,7 @@ extension ItemView {
 
         struct Body: View {
 
-            @ObservedObject
+            @Bindable
             var provider: ItemContentGroupProvider
 
             @StoredValue(.User.itemViewAttributes)

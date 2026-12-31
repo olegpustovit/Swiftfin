@@ -161,11 +161,7 @@ open class Snapshot: NSObject {
 
         let screenshot = XCUIScreen.main.screenshot()
 
-        #if os(iOS) && !targetEnvironment(macCatalyst)
-        let image = XCUIDevice.shared.orientation.isLandscape ? fixLandscapeOrientation(image: screenshot.image) : screenshot.image
-        #else
         let image = screenshot.image
-        #endif
 
         guard var simulator = ProcessInfo().environment["SIMULATOR_DEVICE_NAME"], let screenshotsDir = screenshotsDirectory else { return }
 
@@ -201,11 +197,9 @@ open class Snapshot: NSObject {
     }
 
     class func waitForLoadingIndicatorToDisappear(within timeout: TimeInterval) {
-        #if os(tvOS)
         return
-        #endif
 
-            guard let app = self.app
+        guard let app = self.app
         else {
             NSLog("XCUIApplication is not set. Please call setupSnapshot(app) before snapshot().")
             return

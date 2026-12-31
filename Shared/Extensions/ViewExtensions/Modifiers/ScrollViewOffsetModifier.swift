@@ -11,11 +11,11 @@ import SwiftUI
 
 struct ScrollViewOffsetModifier: ViewModifier {
 
-    @StateObject
+    @LazyState
     private var scrollViewDelegate: ScrollViewDelegate
 
     init(scrollViewOffset: Binding<CGFloat>) {
-        self._scrollViewDelegate = StateObject(wrappedValue: ScrollViewDelegate(scrollViewOffset: scrollViewOffset))
+        self._scrollViewDelegate = LazyState(wrappedValue: ScrollViewDelegate(scrollViewOffset: scrollViewOffset))
     }
 
     @ContentBuilder
@@ -29,7 +29,7 @@ struct ScrollViewOffsetModifier: ViewModifier {
         }
     }
 
-    private class ScrollViewDelegate: NSObject, ObservableObject, UIScrollViewDelegate {
+    private class ScrollViewDelegate: NSObject, UIScrollViewDelegate {
 
         let scrollViewOffset: Binding<CGFloat>
 

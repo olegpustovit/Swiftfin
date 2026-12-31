@@ -39,6 +39,11 @@ struct TVVideoPlayerRoute: View {
 /// contextual "Skip" buttons, and Audio/Subtitle menus backed by Jellyfin's tracks.
 struct NativeVideoPlayer: View {
 
+    @State
+    private var isPresentingError = false
+    @State
+    private var isRetryingError = false
+
     @Router
     private var router
 
@@ -61,15 +66,22 @@ struct NativeVideoPlayer: View {
         Representable(mediaSession: mediaSession)
             .ignoresSafeArea()
             .onChange(of: mediaSession.state, initial: true) { _, newState in
+                if newState == .error {
+                    isRetryingError = false
+                    isPresentingError = true
+                }
                 if newState == .stopped {
                     router.dismiss()
                 }
             }
             .alert(
                 L10n.error,
-                isPresented: .constant(mediaSession.state == .error)
+                isPresented: $isPresentingError
             ) {
-                Button(L10n.retry) { mediaSession.retry() }
+                Button(L10n.retry) {
+                    isRetryingError = true
+                    mediaSession.retry()
+                }
 
                 Button(L10n.close, role: .cancel) {
                     mediaSession.stop()
@@ -77,6 +89,12 @@ struct NativeVideoPlayer: View {
                 }
             } message: {
                 Text(L10n.unableToLoadThisItem)
+            }
+            .onChange(of: isPresentingError) { _, presented in
+                if !presented, !isRetryingError, mediaSession.state == .error {
+                    mediaSession.stop()
+                    router.dismiss()
+                }
             }
             .colorScheme(.dark)
             .persistentSystemOverlays(.hidden)
@@ -114,11 +132,19 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
     private var refreshTimer: Timer?
     private var speedObservation: NSKeyValueObservation?
     private var isDismissing = false
+    private var isPictureInPictureActive = false
+    private var upNextCountdown = UpNextCountdown()
+    private var upNextOverlay: UIHostingController<NativeUpNextCard>?
+    private var upNextSignature: String?
 
     private var menuSignature: MenuSignature?
     private var contextualActionIDs: [String] = []
     private weak var markedPlayerItem: AVPlayerItem?
     private var markerTask: Task<Void, Never>?
+
+    #if DEBUG
+    private var diagnosticsView: UIView?
+    #endif
 
     init(mediaSession: MediaSession) {
         self.mediaSession = mediaSession
@@ -156,7 +182,7 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
 
         // The engine applies the display criteria itself so that it can track mode switches.
         controller.appliesPreferredDisplayCriteriaAutomatically = false
-        controller.allowsPictureInPicturePlayback = false
+        controller.allowsPictureInPicturePlayback = true
         controller.transportBarIncludesTitleView = true
         controller.playbackControlsIncludeInfoViews = true
         controller.playbackControlsIncludeTransportBar = true
@@ -189,6 +215,17 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
             activityIndicator.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             activityIndicator.centerYAnchor.constraint(equalTo: view.centerYAnchor),
         ])
+
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-playbackDiagnostics") {
+            let diagnostics = UIView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
+            diagnostics.isAccessibilityElement = true
+            diagnostics.accessibilityIdentifier = "nativePlaybackDiagnostics"
+            diagnostics.accessibilityLabel = "Playback diagnostics"
+            view.addSubview(diagnostics)
+            diagnosticsView = diagnostics
+        }
+        #endif
 
         refresh()
     }
@@ -229,10 +266,12 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
 
-        refreshTimer?.invalidate()
-        refreshTimer = nil
+        if !isPictureInPictureActive {
+            refreshTimer?.invalidate()
+            refreshTimer = nil
+        }
 
-        if isDismissing {
+        if isDismissing, !isPictureInPictureActive {
             mediaSession.stop()
         }
     }
@@ -243,6 +282,7 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
         markerTask?.cancel()
         markerTask = nil
         speedObservation = nil
+        removeUpNextOverlay()
 
         // Another native controller may already be driving this engine.
         if mediaSession.state == .stopped || mediaSession.player !== engine {
@@ -300,19 +340,45 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
 
         guard let selected = playerViewController.selectedSpeed, abs(selected.rate - rate) > 0.01 else { return }
 
-        if let speed = playerViewController.speeds.first(where: { abs($0.rate - rate) < 0.01 }) {
-            playerViewController.selectSpeed(speed)
+        let speed: AVPlaybackSpeed
+        if let existing = playerViewController.speeds.first(where: { abs($0.rate - rate) < 0.01 }) {
+            speed = existing
+        } else {
+            speed = AVPlaybackSpeed(rate: rate, localizedName: "\(rate.formatted())×")
+            playerViewController.speeds = (playerViewController.speeds + [speed]).sorted { $0.rate < $1.rate }
         }
+        playerViewController.selectSpeed(speed)
     }
 
     // MARK: - State
 
     private func refresh() {
         updateActivityIndicator()
+        updateUpNextOverlay()
         updateMenus()
         updateContextualActions()
         updateNavigationMarkers()
         syncSelectedSpeed()
+
+        #if DEBUG
+        if let diagnosticsView, let engine {
+            let time = engine.player.currentTime()
+            let value: [String: Any] = [
+                "position": time.isNumeric ? time.seconds : -1,
+                "captions": engine.subtitleCues.map(\.text).sorted(),
+                "paused": engine.player.rate == 0,
+                "requestedPaused": mediaSession.playbackRequestStatus == .paused,
+                "subtitleSelection": engine.subtitleDiagnostics,
+                "contextualActions": contextualActionIDs,
+                "nextItem": mediaSession.queue?.nextItem?.item.name ?? "none",
+                "sessionPosition": mediaSession.seconds.seconds,
+            ]
+            if let data = try? JSONSerialization.data(withJSONObject: value),
+               let text = String(data: data, encoding: .utf8) {
+                diagnosticsView.accessibilityValue = text
+            }
+        }
+        #endif
     }
 
     private func updateActivityIndicator() {
@@ -431,7 +497,9 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
             details.append(L10n.external)
         }
 
-        if let codec = stream.codec?.uppercased(), codec.isNotEmpty {
+        if let codec = stream.codec?.uppercased(),
+           codec.isNotEmpty,
+           stream.displayTitle?.localizedCaseInsensitiveContains(codec) != true {
             details.append(codec)
         }
 
@@ -540,6 +608,15 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
         }
 
         if let next = nextItemAction() {
+            // AVKit focuses the trailing contextual action, so Cancel goes first
+            // and Next Episode stays the default for a single Select press.
+            if upNextOverlay != nil, !upNextCountdown.isCancelled {
+                let cancel = UIAction(title: L10n.cancel, image: UIImage(systemName: "xmark")) { [weak self] _ in
+                    self?.upNextCountdown.cancel()
+                    self?.removeUpNextOverlay()
+                }
+                actions.append(("next.cancel", cancel))
+            }
             actions.append(next)
         }
 
@@ -600,12 +677,80 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
         let title = next.item.type == .episode ? L10n.nextEpisode : L10n.nextItem
 
         let action = UIAction(title: title, image: UIImage(systemName: "forward.fill")) { [weak self] _ in
-            guard let self, mediaSession.state != .stopped else { return }
+            guard let self,
+                  mediaSession.canControlPlayback,
+                  let next = mediaSession.queue?.nextItem else { return }
 
-            mediaSession.playNewItem(intent: next)
+            mediaSession.playNewItem(intent: next, startPlaying: true)
         }
 
         return ("next:\(next.item.id ?? "")", action)
+    }
+
+    private func updateUpNextOverlay() {
+        let next = mediaSession.queue?.nextItem
+        let duration = mediaSession.playbackState.duration ?? mediaSession.item.runtime
+        let position = mediaSession.seconds
+        let inCredits = mediaSession.playbackItem?.segments?.segments.contains {
+            $0.type == .outro && position >= $0.start && position < $0.end
+        } == true
+        let eligible = next != nil && mediaSession.state == .playback &&
+            !mediaSession.isSeeking && (inCredits || duration.map { $0 > .zero && $0 - position <= .seconds(10) } == true)
+        let autoplay = mediaSession.userSession.userData.configuration?.enableNextEpisodeAutoPlay != false
+        let advance = upNextCountdown.update(
+            itemID: mediaSession.item.id,
+            eligible: eligible,
+            playing: mediaSession.playbackState.isPlaying && !mediaSession.playbackState.isBuffering && autoplay,
+            now: ProcessInfo.processInfo.systemUptime
+        )
+        if advance, let next {
+            upNextCountdown.cancel()
+            removeUpNextOverlay()
+            mediaSession.playNewItem(intent: next, startPlaying: true)
+            return
+        }
+        guard eligible,
+              autoplay,
+              !upNextCountdown.isCancelled,
+              !isPictureInPictureActive,
+              let next,
+              let overlayView = playerViewController.contentOverlayView else {
+            removeUpNextOverlay()
+            return
+        }
+
+        let seconds = max(1, Int(ceil(upNextCountdown.remaining)))
+        let signature = "\(next.item.id ?? ""):\(seconds)"
+        guard signature != upNextSignature else { return }
+
+        upNextSignature = signature
+        let card = NativeUpNextCard(item: next.item, seconds: seconds)
+        if let upNextOverlay {
+            upNextOverlay.rootView = card
+        } else {
+            let host = UIHostingController(rootView: card)
+            host.view.backgroundColor = .clear
+            host.view.translatesAutoresizingMaskIntoConstraints = false
+            host.view.isUserInteractionEnabled = false
+            playerViewController.addChild(host)
+            overlayView.addSubview(host.view)
+            NSLayoutConstraint.activate([
+                host.view.trailingAnchor.constraint(equalTo: overlayView.trailingAnchor, constant: -80),
+                host.view.bottomAnchor.constraint(equalTo: overlayView.bottomAnchor, constant: -180),
+                host.view.widthAnchor.constraint(equalToConstant: 540),
+                host.view.heightAnchor.constraint(equalToConstant: 180),
+            ])
+            host.didMove(toParent: playerViewController)
+            upNextOverlay = host
+        }
+    }
+
+    private func removeUpNextOverlay() {
+        upNextOverlay?.willMove(toParent: nil)
+        upNextOverlay?.view.removeFromSuperview()
+        upNextOverlay?.removeFromParent()
+        upNextOverlay = nil
+        upNextSignature = nil
     }
 
     // MARK: - Chapters
@@ -641,25 +786,7 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
         guard imageURLs.isNotEmpty else { return }
 
         markerTask = Task { [weak self, weak playerItem] in
-            var artwork: [Int: Data] = [:]
-
-            await withTaskGroup(of: (Int, Data?).self) { group in
-                for (offset, url) in imageURLs {
-                    group.addTask {
-                        guard let (data, response) = try? await URLSession.shared.data(from: url),
-                              (response as? HTTPURLResponse)?.statusCode == 200,
-                              UIImage(data: data) != nil else { return (offset, nil) }
-
-                        return (offset, data)
-                    }
-                }
-
-                for await (offset, data) in group {
-                    if let data {
-                        artwork[offset] = data
-                    }
-                }
-            }
+            let artwork = await ChapterArtwork.load(imageURLs)
 
             guard !Task.isCancelled, artwork.isNotEmpty, let self, let playerItem, playerItem === markedPlayerItem else { return }
 
@@ -688,10 +815,10 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
             title.extendedLanguageTag = "und"
             metadata.append(title)
 
-            if let data = artwork[offset], let image = UIImage(data: data), let jpeg = image.jpegData(compressionQuality: 0.8) {
+            if let data = artwork[offset] {
                 let artworkItem = AVMutableMetadataItem()
                 artworkItem.identifier = .commonIdentifierArtwork
-                artworkItem.value = jpeg as NSData
+                artworkItem.value = data as NSData
                 artworkItem.dataType = kCMMetadataBaseDataType_JPEG as String
                 artworkItem.extendedLanguageTag = "und"
                 metadata.append(artworkItem)
@@ -709,6 +836,43 @@ final class NativePlayerContainerController: UIViewController, AVPlayerViewContr
     }
 
     // MARK: - AVPlayerViewControllerDelegate
+
+    nonisolated func playerViewControllerWillStartPictureInPicture(_ playerViewController: AVPlayerViewController) {
+        MainActor.assumeIsolated {
+            isPictureInPictureActive = true
+            removeUpNextOverlay()
+        }
+    }
+
+    nonisolated func playerViewControllerShouldAutomaticallyDismissAtPictureInPictureStart(
+        _ playerViewController: AVPlayerViewController
+    ) -> Bool {
+        // Keep the SwiftUI route and its session alive while AVKit owns the video surface.
+        false
+    }
+
+    nonisolated func playerViewControllerDidStopPictureInPicture(_ playerViewController: AVPlayerViewController) {
+        MainActor.assumeIsolated {
+            isPictureInPictureActive = false
+            startRefreshing()
+        }
+    }
+
+    nonisolated func playerViewController(
+        _ playerViewController: AVPlayerViewController,
+        failedToStartPictureInPictureWithError error: Error
+    ) {
+        MainActor.assumeIsolated { isPictureInPictureActive = false }
+    }
+
+    nonisolated func playerViewControllerShouldDismiss(_ playerViewController: AVPlayerViewController) -> Bool {
+        MainActor.assumeIsolated {
+            // AVKit is embedded, so the SwiftUI route owns dismissal. Stopping also
+            // saves the resume point and tears down the server playback session.
+            mediaSession.stop()
+        }
+        return false
+    }
 
     nonisolated func playerViewController(
         _ playerViewController: AVPlayerViewController,

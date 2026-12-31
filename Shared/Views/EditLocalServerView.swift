@@ -16,13 +16,13 @@ struct EditLocalServerView: View {
     @State
     private var isPresentingConfirmDeletion: Bool = false
 
-    @StateObject
+    @LazyState
     private var viewModel: ServerConnectionViewModel
 
     private let isDeletePresented: Bool
 
     init(server: ServerState, isDeletePresented: Bool = false) {
-        self._viewModel = StateObject(wrappedValue: ServerConnectionViewModel(server: server))
+        self._viewModel = LazyState(wrappedValue: ServerConnectionViewModel(server: server))
         self.isDeletePresented = isDeletePresented
     }
 
@@ -34,18 +34,14 @@ struct EditLocalServerView: View {
                     L10n.name,
                     value: viewModel.server.name
                 )
-                #if os(tvOS)
                 .focusable(false)
-                #endif
 
                 if let serverVersion = StoredValues[.Server.publicInfo(id: viewModel.server.id)].version {
                     LabeledContent(
                         L10n.version,
                         value: serverVersion
                     )
-                    #if os(tvOS)
                     .focusable(false)
-                    #endif
                 }
             }
 

@@ -14,7 +14,7 @@ import JellyfinAPI
 import Logging
 
 @MainActor
-class ViewModel: ObservableObject {
+class ViewModel {
 
     let logger = Logger.swiftfin()
 

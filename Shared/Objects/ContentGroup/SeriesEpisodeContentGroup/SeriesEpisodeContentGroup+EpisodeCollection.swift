@@ -18,6 +18,7 @@ extension SeriesEpisodeContentGroup {
         case episode(ItemEntry)
         case error(Error)
         case loading(Int)
+        case seeAll
 
         static var loadingElements: [Self] {
             (0 ..< 10).map { .loading($0) }
@@ -33,6 +34,8 @@ extension SeriesEpisodeContentGroup {
                 "error"
             case let .loading(index):
                 "loading-\(index)"
+            case .seeAll:
+                "see-all"
             }
         }
     }
@@ -47,19 +50,22 @@ extension SeriesEpisodeContentGroup {
 
         @ContentBuilder
         var body: some View {
-            EpisodeCollectionLayout(
-                elements: EpisodeElement.loadingElements,
-                preferredElementID: EpisodeElement.loadingElements.first?.id
-            ) {
+            VStack(alignment: .leading) {
                 header
-            } content: { element in
-                EpisodeElementCard(element: element, refresh: {})
+                StateContainer(phase: .loading, retry: {}) {
+                    EmptyView()
+                } placeholder: {
+                    PosterRowSkeleton(isLandscape: true)
+                }
+                .frame(height: 380)
             }
-            .scrollDisabled(true)
         }
     }
 
     struct SeasonEpisodesView<Header: View>: View {
+
+        @Router
+        private var router
 
         @OptionalSharedBaseItem
         private var playButtonItem: BaseItemDto?
@@ -83,7 +89,7 @@ extension SeriesEpisodeContentGroup {
                 if seasonViewModel.elements.isEmpty {
                     [.empty]
                 } else {
-                    seasonViewModel.elements.map(EpisodeElement.episode)
+                    seasonViewModel.elements.map(EpisodeElement.episode) + [.seeAll]
                 }
 
             case .error:
@@ -111,9 +117,16 @@ extension SeriesEpisodeContentGroup {
             ) {
                 header
             } content: { element in
-                EpisodeElementCard(element: element) {
-                    seasonViewModel.refresh()
-                }
+                EpisodeElementCard(
+                    element: element,
+                    refresh: { seasonViewModel.refresh() },
+                    seeAll: {
+                        router.route(to: .library(
+                            library: seasonViewModel.library,
+                            displayTitle: seasonViewModel.library.parent.displayTitle
+                        ))
+                    }
+                )
             }
             .scrollDisabled(seasonViewModel.state != .content)
         }
@@ -166,13 +179,9 @@ extension SeriesEpisodeContentGroup {
                     layout: layout
                 ) { element in
                     content(element)
-                        #if os(tvOS)
-                            .ignoresSafeArea()
-                        #endif
+                        .ignoresSafeArea()
                 }
-                #if os(tvOS)
                 .focusBehavior(initial: .leading, returning: .leading)
-                #endif
                 .initialElement(id: preferredElementID)
                 .clipsToBounds(false)
                 .insets(horizontal: viewLayout.edgePadding)
@@ -201,6 +210,7 @@ extension SeriesEpisodeContentGroup {
 
         let element: EpisodeElement
         let refresh: () -> Void
+        let seeAll: () -> Void
 
         @ContentBuilder
         var body: some View {
@@ -217,6 +227,16 @@ extension SeriesEpisodeContentGroup {
 
             case let .episode(episode):
                 EpisodeCard(episode: episode.snapshot)
+
+            case .seeAll:
+                EpisodeStateCard(
+                    title: L10n.seeAll,
+                    subHeader: .emptyDash,
+                    content: L10n.episodes,
+                    systemImage: "arrow.right.circle",
+                    action: seeAll
+                )
+                .accessibilityIdentifier("seeAllEpisodes")
 
             case let .error(error):
                 EpisodeStateCard(

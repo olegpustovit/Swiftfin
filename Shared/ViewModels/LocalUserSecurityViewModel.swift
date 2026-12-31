@@ -9,8 +9,12 @@
 import FactoryKit
 import Foundation
 import KeychainSwift
+import Observation
 
+@Observable
 final class LocalUserSecurityViewModel: ViewModel {
+
+    @ObservationIgnored
 
     @Injected(\.keychainService)
     var keychain

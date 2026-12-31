@@ -6,10 +6,13 @@
 // Copyright (c) 2026 Jellyfin & Jellyfin Contributors
 //
 
+import Combine
+import Observation
 import SwiftUI
 
 @MainActor
-final class FocusCoordinator: ObservableObject {
+@Observable
+final class FocusCoordinator {
 
     fileprivate struct Request: Equatable {
 
@@ -29,14 +32,17 @@ final class FocusCoordinator: ObservableObject {
         case fallback
     }
 
-    @Published
-    private(set) var focusedIDs: Set<String> = []
-    @Published
+    private(set) var focusedIDs: Set<String> = [] {
+        didSet { focusChanges.send(focusedIDs) }
+    }
+
+    @ObservationIgnored
+    let focusChanges = CurrentValueSubject<Set<String>, Never>([])
+
     private(set) var lastFocusedIDs: Set<String> = []
-    @Published
+
     fileprivate var request: Request?
 
-    @Published
     private var pendingInitialFocusID: String?
 
     private var shouldFocusInitialPlaceholder = false
@@ -95,7 +101,6 @@ final class FocusCoordinator: ObservableObject {
     }
 }
 
-#if os(tvOS)
 private struct CoordinatedFocusScopeModifier<Value: Hashable>: ViewModifier {
 
     @State
@@ -124,12 +129,11 @@ private struct CoordinatedFocusScopeModifier<Value: Hashable>: ViewModifier {
             }
     }
 }
-#endif
 
 private struct CoordinatedInitialFocusModifier: ViewModifier {
 
-    @EnvironmentObject
-    private var coordinator: FocusCoordinator
+    @Environment(FocusCoordinator.self)
+    private var coordinator
 
     @FocusState
     private var isPlaceholderFocused: Bool
@@ -143,14 +147,12 @@ private struct CoordinatedInitialFocusModifier: ViewModifier {
             content
                 .focusable(coordinator.isInitialFocusPending)
                 .focusEffectDisabled()
-                #if os(tvOS)
                 .focused($isPlaceholderFocused)
                 .onAppear {
                     if coordinator.claimInitialPlaceholderFocus() {
                         isPlaceholderFocused = true
                     }
                 }
-                #endif
 
         case .secondary:
             content
@@ -167,8 +169,8 @@ private struct CoordinatedInitialFocusModifier: ViewModifier {
 
 private struct CoordinatedFocusModifier: ViewModifier {
 
-    @EnvironmentObject
-    private var coordinator: FocusCoordinator
+    @Environment(FocusCoordinator.self)
+    private var coordinator
 
     @FocusState
     private var localSelection: String?
@@ -208,7 +210,6 @@ private struct CoordinatedFocusModifier: ViewModifier {
 
 extension View {
 
-    #if os(tvOS)
     /// Remembers focus within a container, using the first value when no remembered target remains.
     /// Apply this to the stack or scroll view containing the coordinated controls.
     @ContentBuilder
@@ -218,7 +219,6 @@ extension View {
     ) -> some View {
         modifier(CoordinatedFocusScopeModifier(selection: selection, values: values))
     }
-    #endif
 
     @ContentBuilder
     func coordinatedFocus(_ role: FocusCoordinator.InitialFocusRole) -> some View {

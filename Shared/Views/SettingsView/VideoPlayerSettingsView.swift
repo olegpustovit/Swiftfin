@@ -13,11 +13,7 @@ import SwiftUI
 
 struct VideoPlayerSettingsView: View {
 
-    #if os(tvOS)
     typealias PlatformPicker = ListRowMenu
-    #else
-    typealias PlatformPicker = Picker
-    #endif
 
     @Default(.VideoPlayer.mediaPlayerType)
     private var mediaPlayerType
@@ -62,11 +58,6 @@ struct VideoPlayerSettingsView: View {
     @StoredValue(.User.forceSubtitleBurnIn)
     private var forceSubtitleBurnIn
 
-    #if os(iOS)
-    @Default(.VideoPlayer.Transition.automaticPictureInPicture)
-    private var automaticPictureInPicture
-    #endif
-
     // MARK: - Timestamp Defaults
 
     @Default(.VideoPlayer.Overlay.trailingTimestampType)
@@ -75,12 +66,12 @@ struct VideoPlayerSettingsView: View {
     @Router
     private var router
 
-    @StateObject
-    private var viewModel: ServerUserAdminViewModel
+    @LazyState
+    private var viewModel: CurrentUserSettingsViewModel
 
     init() {
         _viewModel =
-            StateObject(wrappedValue: ServerUserAdminViewModel(user: Container.shared.currentUserSession()?.userData ?? UserDto()))
+            LazyState(wrappedValue: CurrentUserSettingsViewModel(user: Container.shared.currentUserSession()?.userData ?? UserDto()))
     }
 
     private func updateConfiguration(_ modify: (inout UserConfiguration) -> Void) {
@@ -96,10 +87,6 @@ struct VideoPlayerSettingsView: View {
     var body: some View {
         Form(systemImage: "tv") {
             playbackSettings
-
-            #if os(iOS)
-            gestureSettings
-            #endif
 
             buttonSettings
 
@@ -136,37 +123,20 @@ struct VideoPlayerSettingsView: View {
         Section(L10n.playback) {
             PlatformPicker(L10n.player, selection: $mediaPlayerType)
 
-            #if os(tvOS)
             if mediaPlayerType == .avPlayer {
                 Toggle(isOn: $nativeInterface) {
                     Text(L10n.nativePlayerInterface)
                     Text(L10n.nativePlayerInterfaceDescription)
                 }
             }
-            #endif
 
             ChevronButton(L10n.playbackQuality) {
                 router.route(to: .playbackQualitySettings)
             }
-
-            #if os(iOS)
-            Toggle(L10n.automaticPictureInPicture, isOn: $automaticPictureInPicture)
-            #endif
         }
     }
 
     // MARK: - Gesture Settings
-
-    #if os(iOS)
-    @ContentBuilder
-    private var gestureSettings: some View {
-        Section(L10n.gestures) {
-            ChevronButton(L10n.gestures) {
-                router.route(to: .gestureSettings)
-            }
-        }
-    }
-    #endif
 
     // MARK: - Button Settings
 

@@ -9,10 +9,12 @@
 import Foundation
 import JellyfinAPI
 import Nuke
+import Observation
 import UIKit
 
 @MainActor
-@Stateful
+@StatefulObservable
+@Observable
 final class UserImageViewModel: ViewModel {
 
     @CasePathable
@@ -48,6 +50,8 @@ final class UserImageViewModel: ViewModel {
         case initial
         case error
     }
+
+    @ObservationIgnored
 
     @SharedUser
     var user: UserDto

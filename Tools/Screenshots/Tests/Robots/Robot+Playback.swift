@@ -11,15 +11,10 @@ import XCTest
 extension Robot {
 
     func play() -> Self {
-        let playButtons = buttons(labeled: L10n.play)
-
-        waitFor(playButtons.firstMatch)
-
-        #if os(tvOS)
-        for _ in 0 ..< 5 where focusedLabel != L10n.play {
-            XCUIRemote.shared.press(.up)
-            sleep(1)
-        }
+        let play = waitFor(app.descendants(matching: .any)["detailPlay"].firstMatch)
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == YES AND hittable == YES"), object: play)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 20), .completed, "Play must be enabled and visible")
+        focus(play)
 
         // Playback can stall on its first load, so back out and start it again.
         for _ in 0 ..< 3 {
@@ -37,67 +32,11 @@ extension Robot {
                 sleep(3)
             }
         }
-        #else
-        tap(playButtons.firstMatch)
-        #endif
 
         return self
     }
 
     func preparePlayback(at progress: Double) -> Self {
-        #if os(iOS)
-        let close = waitFor(button("closePlayerButton"))
-        let play = button(L10n.play)
-        let pause = button(L10n.pause)
-        let deadline = Date().addingTimeInterval(60)
-
-        while !(play.exists && play.isEnabled && play.isHittable) {
-            guard Date() < deadline else {
-                XCTFail("Playback did not become ready to pause")
-                return self
-            }
-
-            if pause.exists, pause.isEnabled, pause.isHittable {
-                pause.tap()
-            } else if !close.exists || !close.isEnabled || !close.isHittable {
-                // The player keeps hidden controls in the accessibility tree.
-                app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.3)).tap()
-            }
-
-            sleep(1)
-        }
-
-        if UIDevice.isPad {
-            tap(button(L10n.aspectFill))
-        }
-
-        let remaining = waitFor(app.staticTexts["playbackRemainingTime"])
-        let right = remaining.frame.maxX
-        let left = app.frame.width - right
-        let width = right - left
-
-        for _ in 0 ..< 3 {
-            if let current = elapsedProgress() {
-                let delta = progress - current
-
-                if abs(delta) < 0.01 {
-                    return self
-                }
-
-                // The slider uses relative motion. Keep both ends of the drag on the timeline.
-                let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(
-                    dx: delta > 0 ? left + 2 : right - 2,
-                    dy: remaining.frame.minY - 10
-                ))
-
-                start.press(forDuration: 0.3, thenDragTo: start.withOffset(CGVector(dx: width * delta, dy: 0)))
-            }
-
-            sleep(1)
-        }
-
-        XCTAssertEqual(elapsedProgress() ?? -1, progress, accuracy: 0.01, "Playback did not seek to the screenshot scene")
-        #else
         waitForControlsToHide()
 
         for _ in 0 ..< 200 {
@@ -112,12 +51,10 @@ extension Robot {
         waitForControlsToHide()
         XCUIRemote.shared.press(.select)
         sleep(1)
-        #endif
 
         return self
     }
 
-    #if os(tvOS)
     private func waitForPlayback() -> Bool {
         sleep(3)
 
@@ -138,23 +75,13 @@ extension Robot {
             sleep(1)
         }
     }
-    #endif
 
     private func elapsedProgress() -> Double? {
-        #if os(tvOS)
         let elements = snapshotElements()
 
         guard let elapsed = elements.first(where: { $0.identifier == "playbackElapsedTime" }),
               let remaining = elements.first(where: { $0.identifier == "playbackRemainingTime" })
         else { return nil }
-
-        #else
-        let elapsed = app.staticTexts["playbackElapsedTime"].firstMatch
-        let remaining = app.staticTexts["playbackRemainingTime"].firstMatch
-
-        guard elapsed.exists, remaining.exists else { return nil }
-
-        #endif
 
         let elapsedSeconds = seconds(elapsed.label)
         let totalSeconds = elapsedSeconds + seconds(remaining.label)

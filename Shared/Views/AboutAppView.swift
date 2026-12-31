@@ -51,15 +51,6 @@ struct AboutAppView: View {
                 )
                 #endif
 
-                #if os(iOS)
-                ChevronButton(
-                    L10n.permissions,
-                    systemName: "hand.raised.fill"
-                ) {
-                    router.route(to: .appPermissions)
-                }
-                #endif
-
                 ChevronButton(
                     L10n.settings,
                     systemName: "gearshape.fill",
@@ -71,33 +62,6 @@ struct AboutAppView: View {
 
             Section {
                 // tvOS cannot open generic web links
-                #if !os(tvOS)
-                ChevronButton(
-                    L10n.sourceCode,
-                    image: .logoGithub,
-                    external: true
-                ) {
-                    UIApplication.shared.open(.swiftfinGithub)
-                }
-
-                ChevronButton(
-                    L10n.license,
-                    content: L10n.mlp2,
-                    systemName: "text.document",
-                    external: true
-                ) {
-                    UIApplication.shared.open(.swiftfinGithubLicense)
-                }
-
-                ChevronButton(
-                    L10n.bugsAndFeatures,
-                    systemName: "plus.circle.fill",
-                    external: true
-                ) {
-                    UIApplication.shared.open(.swiftfinGithubIssues)
-                }
-                .symbolRenderingMode(.monochrome)
-                #endif
             }
         }
         .navigationTitle(L10n.aboutApp)

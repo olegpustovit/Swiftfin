@@ -6,165 +6,140 @@
 // Copyright (c) 2026 Jellyfin & Jellyfin Contributors
 //
 
-import Defaults
+import Combine
 import FactoryKit
 import JellyfinAPI
 import SwiftUI
-@_spi(Advanced) import SwiftUIIntrospect
 
-// TODO: fix weird tvOS icon rendering
 struct MainTabView: View {
 
-    #if os(tvOS)
-    @Default(.Customization.tabBarPlacement)
-    private var tabBarPlacement
-    #endif
-
-    @InjectedObject(\.userSessionManager)
+    @Injected(\.userSessionManager)
     private var userSessionManager
-
-    @StateObject
+    @Toaster
+    private var toast
+    @LazyState
     private var tabCoordinator: TabCoordinator
+    @SceneStorage("shell.selection")
+    private var restoredTabID = "default-content-group-provider"
+    @State
+    private var loadedSession: ObjectIdentifier?
+
+    @State
+    private var routingVersion = 0
+    @State
+    private var routingTask: Task<Void, Never>?
 
     init() {
-        _tabCoordinator = StateObject(wrappedValue: Self.defaultTabCoordinator)
+        _tabCoordinator = LazyState(wrappedValue: Self.defaultTabCoordinator)
+    }
+
+    private static var coreTabs: [TabItem] {
+        [.search, .contentGroup(provider: DefaultContentGroupProvider()), .curated(.movie), .curated(.series), .libraries, .settings]
     }
 
     private static var defaultTabCoordinator: TabCoordinator {
-        #if os(iOS)
-        TabCoordinator {
-            TabItem.contentGroup(provider: DefaultContentGroupProvider())
-            TabItem.search
-            TabItem.media
-        }
-        #else
-        TabCoordinator {
-            TabItem.contentGroup(provider: DefaultContentGroupProvider())
+        let coordinator = TabCoordinator { coreTabs }
+        coordinator.selectedTabID = "default-content-group-provider"
+        return coordinator
+    }
 
-            TabItem.library(
-                title: L10n.tvShowsCapitalized,
-                systemName: "tv",
-                filters: .init(itemTypes: [.series])
-            )
-
-            TabItem.library(
-                title: L10n.movies,
-                systemName: "film",
-                filters: .init(itemTypes: [.movie])
-            )
-
-            TabItem.search
-            TabItem.media
-            TabItem.settings
-        }
-        #endif
+    private var sessionID: ObjectIdentifier? {
+        userSessionManager.currentSession.map(ObjectIdentifier.init)
     }
 
     private func routePendingDeepLink(_ deepLink: DeepLink?) {
-        guard let deepLink else { return }
+        guard let deepLink, let session = userSessionManager.currentSession else { return }
 
-        Task { @MainActor in
-            let route = deepLink.route()
-            await tabCoordinator.route(to: route)
+        routingVersion += 1
+        let version = routingVersion
+        routingTask?.cancel()
+
+        routingTask = Task { @MainActor in
+            do {
+                let route = try await deepLink.route(session: session)
+                guard !Task.isCancelled,
+                      version == routingVersion,
+                      session === userSessionManager.currentSession else { return }
+
+                await tabCoordinator.route(to: route, reset: true)
+            } catch is CancellationError {
+            } catch {
+                toast.present(error.localizedDescription, systemName: "exclamationmark.triangle")
+            }
         }
     }
 
     @ContentBuilder
     private func tabRoot(_ tab: TabCoordinator.TabData) -> some View {
         NavigationInjectionView(coordinator: tab.coordinator) {
-            tab.item
-                .content
-                .withViewContext(.isTabRoot)
-                #if os(iOS)
-                .if(tabCoordinator.tabs.first?.item.id == tab.item.id) { view in
-                    view.topBarTrailing {
-                        FirstTabSettingsBarButton()
-                    }
-                }
-                #endif
+            tab.item.content.withViewContext(.isTabRoot)
         }
-        .environmentObject(tabCoordinator)
+        .id(sessionID)
+        .environment(tabCoordinator)
         .environment(\.tabItemSelected, tab.publisher)
     }
 
+    /// The standard tvOS top tab bar: it hides as content scrolls and returns when focus
+    /// moves back to the top, so the Home hero gets the whole screen.
     @ContentBuilder
-    private func tabView() -> some View {
+    private var shell: some View {
         TabView(selection: $tabCoordinator.selectedTabID) {
             ForEach(tabCoordinator.tabs, id: \.item.id) { tab in
-                Tab(value: tab.item.id) {
-                    #if os(tvOS)
-                    GeometryReader { _ in
-                        tabRoot(tab)
-                    }
-                    .trackingFrame(for: .tabView)
-                    #else
-                    tabRoot(tab)
-                    #endif
+                Tab(value: tab.item.id, role: tab.item.id == "search" ? .search : nil) {
+                    GeometryReader { _ in tabRoot(tab) }.trackingFrame(for: .tabView)
                 } label: {
-                    Label(
-                        tab.item.displayTitle,
-                        systemImage: tab.item.systemImage
-                    )
-                    .symbolRenderingMode(.monochrome)
+                    Label(tab.item.displayTitle, systemImage: tab.item.systemImage)
                 }
             }
         }
-    }
-
-    @ContentBuilder
-    private func tabContent() -> some View {
-        #if os(tvOS)
-        switch tabBarPlacement {
-        case .sidebar:
-            tabView()
-                .tabViewStyle(.sidebarAdaptable)
-
-        case .tabBar:
-            tabView()
-                .tabViewStyle(.tabBarOnly)
-        }
-        #else
-        tabView()
-            .tabViewStyle(.sidebarAdaptable)
-        #endif
+        .tabViewStyle(.tabBarOnly)
     }
 
     @ContentBuilder
     var body: some View {
-        tabContent()
+        shell
+            .overlay(alignment: .topLeading) {
+                #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("-navigationDiagnostics") {
+                    let selected = tabCoordinator.tabs.first { $0.item.id == tabCoordinator.selectedTabID }
+                    AccessibilityDiagnosticView(
+                        identifier: "tabNavigationDiagnostics",
+                        value: "\(selected?.item.id ?? "")|\(selected?.item.displayTitle ?? "")"
+                    )
+                    .frame(width: 1, height: 1)
+                    .allowsHitTesting(false)
+                }
+                #endif
+            }
+            .task(id: sessionID) {
+                let restore = restoredTabID
+                if loadedSession != nil, loadedSession != sessionID {
+                    routingTask?.cancel()
+                    routingVersion += 1
+                    tabCoordinator.replaceTabs(Self.coreTabs, preservingStacks: false)
+                }
+                loadedSession = sessionID
+                let routeVersion = routingVersion
+                routePendingDeepLink(userSessionManager.consumePendingDeepLink())
+                if routeVersion == routingVersion, tabCoordinator.tabs.contains(where: { $0.item.id == restore }) {
+                    tabCoordinator.selectedTabID = restore
+                }
+            }
+            .onChange(of: tabCoordinator.selectedTabID) { _, selection in
+                if let selection {
+                    restoredTabID = selection
+                }
+            }
             .onChange(of: userSessionManager.pendingDeepLink) {
                 routePendingDeepLink(userSessionManager.consumePendingDeepLink())
             }
+            .onReceive(userSessionManager.currentSession?.itemActionErrors.eraseToAnyPublisher() ?? Combine.Empty()
+                .eraseToAnyPublisher()) { error in
+                    toast.present(error.localizedDescription, systemName: "exclamationmark.triangle")
+            }
             .onReceive(userSessionManager.routePublisher) { route in
-                Task { @MainActor in
-                    await tabCoordinator.route(to: route)
-                }
+                Task { @MainActor in await tabCoordinator.route(to: route) }
             }
-            #if os(tvOS)
-            .background(alignment: .top) {
-                FocusedPosterCinematicBackgroundView()
-            }
-            #endif
+            .background(alignment: .top) { FocusedPosterCinematicBackgroundView() }
     }
 }
-
-#if os(iOS)
-private struct FirstTabSettingsBarButton: View {
-
-    @Injected(\.currentUserSession)
-    private var userSession
-
-    @Router
-    private var router
-
-    @ContentBuilder
-    var body: some View {
-        if router.isRootOfPath,
-           let userSession {
-            SettingsBarButton(userSession: userSession) {
-                router.route(to: .settings)
-            }
-        }
-    }
-}
-#endif

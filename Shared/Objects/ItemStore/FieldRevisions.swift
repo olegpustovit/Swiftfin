@@ -9,7 +9,7 @@
 import Foundation
 
 /// Tracks field revisions so older partial responses cannot overwrite newer values
-struct FieldRevisions {
+struct FieldRevisions: Sendable {
 
     private var fields: [String: UInt64] = [:]
     /// A replacement blocks older responses even for fields it omitted
@@ -28,29 +28,22 @@ struct FieldRevisions {
         replacement = revision
     }
 
-    mutating func merge(
-        _ current: [String: Any],
-        with incoming: [String: Any],
-        presentFields: Set<String>,
+    mutating func fieldsToMerge(
+        present: Set<String>,
+        allFields: Set<String>,
         revision: UInt64,
-        replacing: Bool = false
-    ) -> [String: Any] {
-        guard accepts(revision) else { return current }
+        replacing: Bool
+    ) -> Set<String> {
+        guard accepts(revision) else { return [] }
 
-        var result = current
-        // Full replacements also clear fields omitted by the response
-        let candidates = replacing ? presentFields.union(current.keys) : presentFields
-
-        for field in candidates where revision >= fields[field, default: 0] {
-            // A missing encoded value clears the selected field
-            result[field] = incoming[field]
+        let candidates = replacing ? allFields.union(present) : present
+        let accepted = candidates.filter { revision >= fields[$0, default: 0] }
+        for field in accepted {
             fields[field] = revision
         }
-
         if replacing {
             replacement = revision
         }
-
-        return result
+        return accepted
     }
 }

@@ -70,31 +70,13 @@ extension CustomDeviceProfilesView {
                     }
 
                     Group {
-                        #if os(iOS)
-                        if #available(iOS 26, *) {
-                            Button(L10n.save, role: .confirm, action: saveAction)
-                        } else {
-                            Button(L10n.save, action: saveAction)
-                                .backport
-                                .buttonStyle(.glassProminent)
-                                .controlSize(.small)
-                        }
-                        #else
                         Button(L10n.save, action: saveAction)
-                        #endif
                     }
                     .enabled(isValid)
                 }
-                #if os(iOS)
-                .navigationBarBackButtonHidden()
-                .navigationBarCloseButton {
-                    isPresentingNotSaved = true
-                }
-                #else
                 .onExitCommand {
                     isPresentingNotSaved = true
                 }
-                #endif
         }
 
         @ContentBuilder

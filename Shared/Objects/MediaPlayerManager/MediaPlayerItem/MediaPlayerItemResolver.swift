@@ -45,13 +45,31 @@ enum MediaPlayerItemResolver {
             throw ErrorMessage("Unable to find media source for item")
         }
 
+        if item.type == .episode, let seriesID = item.seriesID {
+            let key = StoredValues.Keys.User.episodeTracks(userID: userSession.user.id, serverID: userSession.server.id, seriesID: seriesID)
+            if let selection = StoredValues[key].choice?.selection(for: item, in: initialMediaSource, includeCurrentEpisode: true) {
+                configuration.selectTracks(
+                    audio: configuration.audioStreamIndex == nil ? selection.audio : nil,
+                    subtitle: configuration.subtitleStreamIndex == nil ? selection.subtitle : nil
+                )
+            }
+        }
+
         configuration.prepare(for: item, source: initialMediaSource, profile: profile)
         let maxBitrate = try await getMaxBitrate(configuration: configuration, userSession: userSession)
-        let deviceProfile = profile.deviceProfile(
+        var deviceProfile = profile.deviceProfile(
             configuration: configuration,
             maxBitrate: maxBitrate,
             mediaSource: initialMediaSource
         )
+
+        if profile == .local(.avPlayer), !item.isLiveStream, configuration.compatibilityMode == .auto {
+            deviceProfile = NativeSubtitleHLS.compatibleProfile(
+                deviceProfile,
+                serverVersion: StoredValues[.Server.publicInfo(id: userSession.server.id)].version,
+                mediaSource: initialMediaSource
+            )
+        }
 
         var playbackInfo = PlaybackInfoDto()
         playbackInfo.isAutoOpenLiveStream = true

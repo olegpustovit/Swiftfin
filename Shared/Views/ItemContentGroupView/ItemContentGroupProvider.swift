@@ -12,18 +12,22 @@ import Get
 import JellyfinAPI
 import SwiftUI
 
+@Observable
 final class ItemContentGroupProvider: ViewModel, ContentGroupProvider {
+
+    @ObservationIgnored
 
     @SharedBaseItem
     private(set) var item: BaseItemDto
+    @ObservationIgnored
     @SharedBaseItems
     private(set) var localTrailers: [BaseItemDto] = []
+    @ObservationIgnored
     @OptionalSharedBaseItem
     private(set) var randomBackdropItem: BaseItemDto?
 
-    @Published
     var isPresentingDeleteConfirmation = false
-    @Published
+
     private(set) var playbackIntent: PlaybackIntent?
 
     let id: String
@@ -65,6 +69,7 @@ final class ItemContentGroupProvider: ViewModel, ContentGroupProvider {
         self.id = item.id ?? "Unknown"
         self.item = item
         super.init()
+        self.playbackIntent = item.isPlayable ? item.getPlaybackIntent(userSession: userSession) : nil
     }
 
     init(id: String) {
@@ -75,23 +80,32 @@ final class ItemContentGroupProvider: ViewModel, ContentGroupProvider {
 
     func makeGroups(environment: Empty) async throws -> [any ContentGroup] {
         let userSession = try requireUserSession()
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: "-delayItemEnrichment"),
+           arguments.indices.contains(index + 1),
+           let delay = Double(arguments[index + 1]),
+           delay > 0 {
+            try await Task.sleep(for: .seconds(min(delay, 30)))
+        }
+        #endif
         let entry = try await userSession.getFullItem(item)
         let fullItem = entry.snapshot
 
-        let newPlaybackIntent = try await resolvePlaybackIntent(
+        async let newPlaybackIntent = resolvePlaybackIntent(
             for: fullItem,
             userSession: userSession
         )
 
-        let newLocalTrailers = try? await localTrailers(for: fullItem)
-        let newRandomBackdropItem = try? await randomBackdropItem(for: fullItem)
+        async let newLocalTrailers = try? localTrailers(for: fullItem)
+        async let newRandomBackdropItem = try? randomBackdropItem(for: fullItem)
 
         guard $item.value != nil, let fullItem = entry.value else { throw ItemStore.StoreError.itemUnavailable }
 
         $item = entry
-        localTrailers = newLocalTrailers ?? []
-        playbackIntent = newPlaybackIntent
-        randomBackdropItem = newRandomBackdropItem
+        playbackIntent = try await newPlaybackIntent
+        localTrailers = await newLocalTrailers ?? []
+        randomBackdropItem = await newRandomBackdropItem
 
         return try await _makeGroups(
             item: fullItem,
@@ -101,198 +115,63 @@ final class ItemContentGroupProvider: ViewModel, ContentGroupProvider {
 
     @ContentGroupBuilder
     private func _makeGroups(item: BaseItemDto, itemID: String) async throws -> [any ContentGroup] {
-        if let birthday = item.birthday?.formatted(date: .long, time: .omitted) {
-            LabeledContentGroup(
-                L10n.born,
-                value: birthday
-            )
-        }
-
-        if let deathday = item.deathday?.formatted(date: .long, time: .omitted) {
-            LabeledContentGroup(
-                L10n.died,
-                value: deathday
-            )
-        }
-
-        if let birthplace = item.birthplace {
-            LabeledContentGroup(
-                L10n.birthplace,
-                value: birthplace
-            )
-        }
-
         switch item.type {
         case .season, .series:
-            SeriesEpisodeContentGroup(
-                parent: item,
-                playButtonItem: playbackIntent?.item
-            )
+            SeriesEpisodeContentGroup(parent: item, playButtonItem: playbackIntent?.item)
+
+        case .episode:
+            if let seriesID = item.seriesID {
+                SeriesEpisodeContentGroup(
+                    parent: BaseItemDto(id: seriesID, name: item.seriesName, type: .series),
+                    playButtonItem: item
+                )
+            }
 
         default:
             []
         }
 
-        if let genres = item.itemGenres, genres.isNotEmpty {
-            PillGroup(
-                displayTitle: L10n.genres,
-                id: "genres",
-                elements: genres
-            ) { router, element in
-                router.route(
-                    to: .contentGroup(
-                        provider: ItemTypeContentGroupProvider(
-                            itemTypes: [
-                                BaseItemKind.movie,
-                                .series,
-                                .boxSet,
-                                .episode,
-                                .musicVideo,
-                                .video,
-                                .liveTvProgram,
-                                .tvChannel,
-                                .person,
-                            ],
-                            parent: BaseItemDto(name: element.displayTitle),
-                            environment: .init(filters: .init(genres: [element]))
-                        )
-                    )
-                )
-            }
-        }
-
-        if let studios = item.studios, studios.isNotEmpty {
-            PillGroup(
-                displayTitle: L10n.studios,
-                id: "studios",
-                elements: studios
-            ) { router, element in
-                router.route(
-                    to: .contentGroup(
-                        provider: ItemTypeContentGroupProvider(
-                            itemTypes: [
-                                BaseItemKind.movie,
-                                .series,
-                                .boxSet,
-                                .episode,
-                                .musicVideo,
-                                .video,
-                                .liveTvProgram,
-                                .tvChannel,
-                                .person,
-                            ],
-                            parent: BaseItemDto(id: element.id, name: element.displayTitle, type: .studio)
-                        )
-                    )
-                )
-            }
-        }
-
-        switch item.type {
-        case .movie:
-            if item.partCount ?? 0 > 1 {
-                PosterGroup(
-                    id: "additional-parts",
-                    library: AdditionalPartsLibrary(itemID: itemID),
-                    posterDisplayType: .landscape,
-                    posterSize: .small
-                )
-            }
-
-        case .boxSet, .person, .musicArtist:
-            try await ItemTypeContentGroupProvider(
-                itemTypes: BaseItemKind.supportedCases
-                    .appending(.episode)
-                    .appending(.person),
-                parent: item
-            )
-            .makeGroups(environment: .default)
-
-        case .series:
-            // Same bound as SeriesEpisodeContentGroup. Collections past this still open from the header.
-            try await ItemTypeContentGroupProvider(
-                itemTypes: [.season],
-                parent: item,
-                pageSize: 100
-            )
-            .makeGroups(environment: .default)
-
-        case .channel, .liveTvChannel, .tvChannel:
-            PosterGroup(
-                id: "channel-programs",
-                library: ChannelScheduleLibrary(channel: item),
-                posterDisplayType: .landscape,
-                posterSize: .small
-            )
-
-        default:
-            []
-        }
-
-        if item.type == .episode {
-            PosterGroup(
-                library: StaticMediaLibrary(
-                    title: L10n.season,
-                    id: "seasons",
-                    elements: [BaseItemDto(
-                        id: item.seasonID,
-                        imageTags: item.parentPrimaryImageItemID == item.seasonID
-                            ? item.parentPrimaryImageTag.map { [ImageType.primary.rawValue: $0] }
-                            : nil,
-                        name: item.seasonName,
-                        parentBackdropImageTags: item.parentBackdropImageTags,
-                        parentBackdropItemID: item.parentBackdropItemID,
-                        parentThumbImageTag: item.parentThumbImageTag,
-                        parentThumbItemID: item.parentThumbItemID,
-                        seriesID: item.seriesID,
-                        seriesName: item.seriesName,
-                        seriesPrimaryImageTag: item.seriesPrimaryImageTag,
-                        seriesThumbImageTag: item.seriesThumbImageTag,
-                        type: .season
-                    )]
-                ),
-                posterSize: .small,
-                environment: .init(isHeaderButtonEnabled: false)
-            )
-        }
-
-        if let castAndCrew = item.mergedPeople, castAndCrew.isNotEmpty {
+        if let people = item.mergedPeople, people.isNotEmpty {
             PosterGroup(
                 id: "cast-and-crew",
-                library: StaticLibrary(
-                    title: L10n.castAndCrew.localizedCapitalized,
-                    id: "cast-and-crew",
-                    elements: castAndCrew
-                ),
-                posterDisplayType: .portrait,
+                library: StaticLibrary(title: L10n.castAndCrew.localizedCapitalized, id: "cast-and-crew", elements: people),
+                posterDisplayType: .square,
                 posterSize: .small
             )
         }
-
-        PosterGroup(
-            id: "special-features",
-            library: SpecialFeaturesLibrary(itemID: itemID),
-            posterDisplayType: .landscape,
-            posterSize: .small
-        )
 
         if Defaults[.Customization.shouldShowRecommendations] {
             PosterGroup(
                 id: "similar-items",
                 library: SimilarItemsLibrary(itemID: itemID, itemType: item.type),
-                posterDisplayType: .landscape,
-                posterSize: .small
+                posterDisplayType: .portrait
             )
         }
 
-        AboutItemGroup(
-            displayTitle: L10n.about,
-            id: "about",
-            item: item
-        )
+        if item.type == .movie, item.partCount ?? 0 > 1 {
+            PosterGroup(id: "additional-parts", library: AdditionalPartsLibrary(itemID: itemID), posterDisplayType: .landscape)
+        }
+
+        PosterGroup(id: "special-features", library: SpecialFeaturesLibrary(itemID: itemID), posterDisplayType: .landscape)
+
+        switch item.type {
+        case .boxSet, .person, .musicArtist:
+            try await ItemTypeContentGroupProvider(
+                itemTypes: BaseItemKind.supportedCases.appending(.episode).appending(.person),
+                parent: item
+            ).makeGroups(environment: .default)
+
+        case .channel, .liveTvChannel, .tvChannel:
+            PosterGroup(id: "channel-programs", library: ChannelScheduleLibrary(channel: item), posterDisplayType: .landscape)
+
+        default:
+            []
+        }
+
+        ItemInformationGroup(id: "item.information", item: item)
+        AboutItemGroup(displayTitle: L10n.about, id: "about", item: item)
     }
 
-    @Published
     var actionError: Error?
 
     func toggleIsFavorite() async {
@@ -338,16 +217,16 @@ final class ItemContentGroupProvider: ViewModel, ContentGroupProvider {
         playbackIntent = intent
     }
 
-    private func resolvePlaybackIntent(
+    func resolvePlaybackIntent(
         for item: BaseItemDto,
         userSession: UserSession
     ) async throws -> PlaybackIntent? {
         let playbackItem: BaseItemDto? = switch item.type {
         case .series:
-            if let nextUp = try await nextUpItem(for: item) {
-                nextUp
-            } else if let resumeItem = try await resumeItem(for: item) {
+            if let resumeItem = try await resumeItem(for: item) {
                 resumeItem
+            } else if let nextUp = try await nextUpItem(for: item) {
+                nextUp
             } else {
                 try await firstAvailableItem(for: item)
             }
@@ -356,7 +235,11 @@ final class ItemContentGroupProvider: ViewModel, ContentGroupProvider {
             if let resumeItem = try await resumeItem(for: item) {
                 resumeItem
             } else {
-                try await firstAvailableItem(for: item)
+                if let unplayed = try await firstAvailableItem(for: item, played: false) {
+                    unplayed
+                } else {
+                    try await firstAvailableItem(for: item)
+                }
             }
 
         default:
@@ -380,6 +263,9 @@ final class ItemContentGroupProvider: ViewModel, ContentGroupProvider {
     private func nextUpItem(for item: BaseItemDto) async throws -> BaseItemDto? {
         var parameters = Paths.GetNextUpParameters()
         parameters.seriesID = item.id
+        parameters.userID = try authenticatedUser.id
+        parameters.limit = 1
+        parameters.enableUserData = true
 
         let request = Paths.getNextUp(parameters: parameters)
         let response = try await send(request)
@@ -395,17 +281,20 @@ final class ItemContentGroupProvider: ViewModel, ContentGroupProvider {
         var parameters = Paths.GetResumeItemsParameters()
         parameters.limit = 1
         parameters.parentID = item.id
+        parameters.userID = try authenticatedUser.id
+        parameters.enableUserData = true
 
         let request = Paths.getResumeItems(parameters: parameters)
         let response = try await send(request)
 
-        return response.value.items?.first
+        return response.value.items?.first(where: { !$0.isMissing })
     }
 
-    private func firstAvailableItem(for item: BaseItemDto) async throws -> BaseItemDto? {
+    private func firstAvailableItem(for item: BaseItemDto, played: Bool? = nil) async throws -> BaseItemDto? {
         var parameters = Paths.GetItemsParameters()
         parameters.includeItemTypes = [.episode]
         parameters.isMissing = false
+        parameters.isPlayed = played
         parameters.isRecursive = true
         parameters.limit = 1
         parameters.parentID = item.id

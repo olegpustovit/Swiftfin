@@ -31,12 +31,6 @@ extension VideoPlayer {
         }
 
         override func updateConstraints() {
-            #if os(iOS)
-            if #available(iOS 27.1, *) {
-                divisionFrames = reservedRegions(kind: .division).map(\.frame)
-            }
-            #endif
-
             super.updateConstraints()
         }
     }

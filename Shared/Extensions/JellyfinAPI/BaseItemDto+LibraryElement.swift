@@ -242,10 +242,6 @@ private struct BaseItemDtoLibraryListElement: View {
                 item.libraryDidSelectElement(router: router, in: namespace, grouping: grouping)
             }
         }
-        #if os(tvOS)
         .focusedValue(\.focusedPoster, AnyPoster(item))
-        #else
-            .matchedTransitionSource(id: "item", in: namespace)
-        #endif
     }
 }

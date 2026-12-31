@@ -18,7 +18,7 @@ extension ItemView {
         @FocusState
         private var focusedButton: String?
 
-        @ObservedObject
+        @Bindable
         var provider: ItemContentGroupProvider
 
         private var buttonConfiguration = ItemActionButtons.Configuration()
@@ -41,9 +41,14 @@ extension ItemView {
 
             VStack(alignment: alignment, spacing: viewLayout.value(standard: 8, large: 24)) {
                 if provider.item.presentPlayButton {
-                    PlayButton(provider: provider)
-                        .coordinatedFocus(ItemView.Component.play, selection: $focusedButton)
-                        .frame(height: viewLayout.controlHeight)
+                    HStack(spacing: 24) {
+                        PlayButton(provider: provider)
+                            .coordinatedFocus(ItemView.Component.play, selection: $focusedButton)
+                        if (provider.playbackIntent?.item.userData?.playbackPositionTicks ?? 0) > 0 {
+                            StartOverButton(provider: provider)
+                        }
+                    }
+                    .frame(height: viewLayout.controlHeight)
                 }
 
                 ItemActionButtons(

@@ -133,40 +133,7 @@ struct LetterPickerBar: PresentationView {
     var standardView: some View {
         letterBar
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .overlay {
-                #if os(iOS)
-                GestureView()
-                    .environment(\.panGestureDirection, .vertical)
-                    .environment(\.panAction, PanAction { _, _, location, _, state in
-                        switch state {
-                        case .began, .changed:
-                            guard let target = letter(atY: location.y), target != activeLetter else { return }
-
-                            activeLetter = target
-                            UIDevice.impact(.light)
-
-                        case .ended, .cancelled, .failed:
-                            if let target = letter(atY: location.y) {
-                                viewModel.currentFilters.letter = [target]
-                            }
-                            activeLetter = nil
-
-                        default:
-                            break
-                        }
-                    })
-                    .environment(\.tapGestureAction, TapAction { location, _, _ in
-                        switch row(atY: location.y) {
-                        case let .letter(letter)?:
-                            toggleLetter(letter)
-                        case .dot?:
-                            viewModel.currentFilters.letter = []
-                        case nil:
-                            break
-                        }
-                    })
-                #endif
-            }
+            .overlay {}
             .onSizeChanged { size, _ in
                 barHeight = size.height
             }

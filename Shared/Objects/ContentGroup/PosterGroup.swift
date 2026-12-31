@@ -13,6 +13,7 @@ struct PosterGroup<Library: PagingLibrary>: ContentGroup where Library.Element: 
     struct Environment: WithDefaultValue, WithViewContext {
 
         var isHeaderButtonEnabled: Bool = true
+        var playsItemsOnSelection: Bool = false
         var viewContext: ViewContext = .init()
 
         static var `default`: Self {
@@ -26,14 +27,14 @@ struct PosterGroup<Library: PagingLibrary>: ContentGroup where Library.Element: 
     let library: Library
     let posterDisplayType: PosterDisplayType
     let posterSize: PosterDisplayType.Size
-    let viewModel: PagingLibraryViewModel<Library>
+    var viewModel: PagingLibraryViewModel<Library>
 
     var _shouldBeResolved: Bool {
-        viewModel.elements.isNotEmpty
+        viewModel.elements.isNotEmpty || viewModel.state != .content
     }
 
     init(
-        id: String = UUID().uuidString,
+        id: String? = nil,
         library: Library,
         displayTitle: String? = nil,
         posterDisplayType: PosterDisplayType = .portrait,
@@ -43,7 +44,7 @@ struct PosterGroup<Library: PagingLibrary>: ContentGroup where Library.Element: 
     ) {
         self.displayTitle = displayTitle ?? library.parent.displayTitle
         self.environment = environment
-        self.id = id
+        self.id = id ?? "poster.\(String(reflecting: Library.self)).\(library.parent.pagingLibraryID)"
         self.library = library
         self.posterDisplayType = posterDisplayType
         self.posterSize = posterSize
@@ -51,7 +52,7 @@ struct PosterGroup<Library: PagingLibrary>: ContentGroup where Library.Element: 
     }
 
     init(
-        id: String = UUID().uuidString,
+        id: String? = nil,
         library: Library,
         displayTitle: String? = nil,
         posterDisplayType: PosterDisplayType = .portrait,

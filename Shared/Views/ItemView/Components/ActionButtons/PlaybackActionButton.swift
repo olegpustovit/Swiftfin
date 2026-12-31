@@ -17,8 +17,8 @@ extension ItemActionButtons {
         @AdaptiveLayout
         private var viewLayout
 
-        @EnvironmentObject
-        private var provider: ItemContentGroupProvider
+        @Environment(ItemContentGroupProvider.self)
+        private var provider
 
         @Default(.VideoPlayer.Playback.appMaximumBitrate)
         private var appMaximumBitrate

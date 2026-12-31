@@ -19,8 +19,13 @@ extension UserSession {
             .sink { [weak self] event in
                 guard let self,
                       self.itemChanges != nil,
-                      self.items.isActive,
-                      case let .message(message) = event else { return }
+                      self.items.isActive else { return }
+
+                if case .connected = event {
+                    self.items.libraryDidChange()
+                    TopShelfBridge.update(session: self)
+                }
+                guard case let .message(message) = event else { return }
 
                 switch message {
                 case let .userDataChangedMessage(message):

@@ -8,6 +8,7 @@
 
 import Foundation
 import JellyfinAPI
+import Observation
 
 @Observable
 @StatefulObservable

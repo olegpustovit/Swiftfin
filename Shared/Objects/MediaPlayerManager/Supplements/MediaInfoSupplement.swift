@@ -46,7 +46,7 @@ extension MediaInfoSupplement: VideoPlayerSupplement {
         @SharedBaseItem
         private var item: BaseItemDto
 
-        @StateObject
+        @LazyState
         private var recordingViewModel: RecordingTimerViewModel
 
         @State
@@ -54,7 +54,7 @@ extension MediaInfoSupplement: VideoPlayerSupplement {
 
         init(item: BaseItemDto) {
             self.item = item
-            self._recordingViewModel = StateObject(wrappedValue: RecordingTimerViewModel(item: item))
+            self._recordingViewModel = LazyState(wrappedValue: RecordingTimerViewModel(item: item))
         }
 
         @ContentBuilder
@@ -136,16 +136,14 @@ extension MediaInfoSupplement: VideoPlayerSupplement {
                 }
             }
             .enabled(recordingViewModel.canManageRecordings)
-            #if os(tvOS)
             .focusSection()
-            #endif
             .onAppear {
                 recordingViewModel.refresh()
             }
             .onReceive(Notifications[.recordingTimersDidChange].publisher) {
                 recordingViewModel.refresh()
             }
-            .errorMessage($recordingViewModel.error)
+            .actionErrors(recordingViewModel.core.errorPublisher)
         }
 
         @ContentBuilder

@@ -1,69 +1,21 @@
-<div align="center">
-  <img alt="Swiftfin" src="./Resources/primary-wide.svg">
+# Swiftfin X for Apple TV
 
-  <h1>Swiftfin</h1>
-  <img src="https://img.shields.io/badge/iOS-18+-red"/>
-  <img src="https://img.shields.io/badge/tvOS-26+-red"/>
-  <img src="https://img.shields.io/badge/Jellyfin-12.0-9962be"/>
-  
-  <a href="https://translate.jellyfin.org/engage/swiftfin/">
-    <img src="https://translate.jellyfin.org/widgets/swiftfin/-/svg-badge.svg"/>
-  </a>
-  <a href="https://matrix.to/#/#jellyfin:matrix.org">
-    <img src="https://img.shields.io/matrix/jellyfin:matrix.org">
-  </a>
-  <a href="https://discord.gg/zHBxVSXdBV">
-    <img src="https://img.shields.io/badge/Talk%20on-Discord-brightgreen">
-  </a>
-</div>
-
-<p align="center">
-  <b>Swiftfin</b> is a modern video client for the <a href="https://github.com/jellyfin/jellyfin">Jellyfin</a> media server.
-</p>
-
-## 📺 Apple TV fork
-
-This fork adds a native Apple TV player and fixes, see [Documentation/appletv-fork.md](Documentation/appletv-fork.md).
+A tvOS-only Jellyfin client with native AVKit playback. Requires tvOS 26.1 or later.
 
 ```sh
-make setup   # tvOS toolchain, simulator, and a local Jellyfin test server
-make run     # launch in the Apple TV Simulator (sign in to http://localhost:8096 as "demo", no password)
+make setup   # install the toolchain, simulator and local Jellyfin fixtures
+make run     # build and launch in the Apple TV Simulator
+make test    # playback UI tests, playback regressions and state regressions
 ```
 
-## ⚡️ Download
+Connect to `http://localhost:8096` as `demo` with no password when using the local test server.
 
-<a href="https://apps.apple.com/us/app/swiftfin/id1604098728">
-  <img height=75 alt="Download on the Apple App Store" src="./Resources/Download_on_the_App_Store_Badge_US-UK_RGB_blk_092917.svg"/>
-</a>
+- [Setup, native playback and device installation](Documentation/appletv-fork.md)
+- [UX audit requirements and verification status](Documentation/ux-audit-implementation.md)
+- [Library support](Documentation/libraries.md)
+- [Playback](Documentation/players.md)
+- [Screenshots](Documentation/screenshots.md)
 
-## 🛠️ TestFlight
+The iPhone/iPad app is preserved in Git at `last-universal`. This branch develops Apple TV only; upstream fixes and translations are brought in by cherry-pick.
 
-Use the TestFlight version to test new features and bug fixes before being published to the App Store. We are grateful for your time and resources for reporting new bugs.
-
-<a href="https://testflight.apple.com/join/SqNPfdxq">
-  <img height=75 alt="Get the beta on TestFlight" src="./Resources/testflight.svg"/>
-</a>
-
-## 📖 Documentation
-
-Swiftfin provides detailed documentation to help you understand key aspects of the app and its development approach:
-
-- [🎞️ Library Support](https://github.com/jellyfin/Swiftfin/blob/main/Documentation/libraries.md) — Information on library compatibility and supported media types in Swiftin.
-- [🎬 Media Playback](https://github.com/jellyfin/Swiftfin/blob/main/Documentation/players.md) — Learn about Swiftfin's playback.
-- [🧩 OS Version Support](https://github.com/jellyfin/Swiftfin/blob/main/Documentation/version.md) — Read about how we determine the minimum supported OS and which versions of iOS & tvOS are supported.
-- [🐞 Common Issues](https://github.com/jellyfin/Swiftfin/blob/main/Documentation/common_issues.md) — If you are experiencing an issue with Swiftfin, this is the best place to start.
-- [💜 Supporting Development](https://jellyfin.org/docs/general/contributing/direct-donations) — Learn how you can support project development.
-
-## ⚙️ Development
-
-Thank you for your interest in Swiftfin! Please check out the [Contribution Guidelines](https://github.com/jellyfin/Swiftfin/blob/main/Documentation/contributing.md) to get started.
-
-## 📚 Translations
-
-**Don't see Swiftfin in your language?**
-
-Check out our [Weblate instance](https://translate.jellyfin.org/projects/swiftfin/) to help translate Swiftfin and other Jellyfin projects.
-
-<a href="https://translate.jellyfin.org/engage/swiftfin/">
-<img src="https://translate.jellyfin.org/widgets/swiftfin/-/multi-auto.svg"/>
-</a>
+Swiftfin X is a fork of [Jellyfin Swiftfin](https://github.com/jellyfin/Swiftfin), licensed under MPL 2.0. Translations are maintained through [Jellyfin Weblate](https://translate.jellyfin.org/projects/swiftfin/).

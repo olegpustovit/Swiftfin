@@ -6,9 +6,11 @@
 // Copyright (c) 2026 Jellyfin & Jellyfin Contributors
 //
 
+import Observation
 import UIKit
 
-final class EPGScrollProxy: ObservableObject {
+@Observable
+final class EPGScrollProxy {
 
     private weak var contentScrollView: UIScrollView?
 

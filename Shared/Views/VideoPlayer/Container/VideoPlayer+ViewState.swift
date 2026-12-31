@@ -21,18 +21,8 @@ extension VideoPlayer {
         var systemInsets: EdgeInsets = .zero
 
         var supplementInsets: EdgeInsets {
-            #if os(tvOS)
             systemInsets.max(ViewLayout.platformDefault.edgePadding)
-            #else
-            EdgeInsets(top: 0, leading: systemInsets.leading, bottom: systemInsets.bottom, trailing: systemInsets.trailing)
-            #endif
         }
-
-        #if os(iOS)
-        var supplementHeight: CGFloat = 0
-        var supplementVisibleHeight: CGFloat = 0
-        var playbackButtonsInsets: EdgeInsets = .zero
-        #endif
 
         enum Presentation: Equatable {
 
@@ -136,7 +126,6 @@ extension VideoPlayer {
             dismissedOverlayActions.insert(id)
         }
 
-        #if os(tvOS)
         private func focusPlaybackControls() {
             focusCoordinator.focus(mediaSession?.item.isLiveStream == true ? Focus.controls : Focus.progress)
         }
@@ -159,7 +148,6 @@ extension VideoPlayer {
                 focusPlaybackControls()
             }
         }
-        #endif
 
         private(set) var presentation: Presentation = .hidden
 
@@ -263,7 +251,6 @@ extension VideoPlayer {
             transition(to: .supplement(supplement.id))
         }
 
-        #if os(tvOS)
         private var pendingSupplementFocusID: String?
 
         var isSupplementFocusPending: Bool {
@@ -281,7 +268,6 @@ extension VideoPlayer {
             containerView?.focusSupplementContent()
             focusCoordinator.focus(selectedSupplement.preferredFocusID)
         }
-        #endif
 
         var isPresentingSupplement: Bool {
             selectedSupplementID != nil
@@ -332,12 +318,6 @@ extension VideoPlayer {
 
             case .controls:
                 var elements: Set<Element> = [.progress, .toolbar, .playbackButtons, .dimming]
-
-                #if os(iOS)
-                if overlayActions.isNotEmpty {
-                    elements.insert(.overlayActions)
-                }
-                #endif
 
                 if supplements.isNotEmpty {
                     elements.insert(.supplements)
@@ -408,30 +388,11 @@ extension VideoPlayer {
         @ObservationIgnored
         private var sessionObservations: Set<AnyCancellable> = []
 
-        #if os(iOS)
-        var panHandlingAction: any _PanHandlingAction?
-        var didSwipe: Bool = false
-        var lastTapLocation: CGPoint?
-
-        var isAccessibilityFocusOnVideo: Bool = false {
-            didSet { refreshAutoDismiss() }
-        }
-
-        func cancelTapGesture() {
-            lastTapLocation = nil
-            jumpProgressObserver.timer.stop()
-            jumpProgressObserver.reset()
-        }
-        #endif
-
-        #if os(tvOS)
         var isPresentingCloseConfirmation: Bool = false {
             didSet {
                 refreshAutoDismiss()
             }
         }
-
-        #endif
 
         private(set) var scrubOriginSeconds: Duration?
 
@@ -481,31 +442,21 @@ extension VideoPlayer {
                 }
                 .store(in: &cancellables)
 
-            focusCoordinator.$focusedIDs
+            focusCoordinator.focusChanges
                 .dropFirst()
                 .receive(on: DispatchQueue.main)
                 .sink { [weak self] focusedIDs in
                     guard let self else { return }
 
-                    #if os(tvOS)
                     if let supplement = self.selectedSupplement,
                        self.pendingSupplementFocusID == supplement.id,
                        focusedIDs.contains(supplement.preferredFocusID) {
                         self.pendingSupplementFocusID = nil
                     }
-                    #endif
 
                     self.refreshAutoDismiss()
                 }
                 .store(in: &cancellables)
-
-            #if os(iOS)
-            jumpProgressObserver.timer
-                .sink { [weak self] in
-                    self?.lastTapLocation = nil
-                }
-                .store(in: &cancellables)
-            #endif
         }
 
         isolated deinit {}
@@ -600,20 +551,13 @@ extension VideoPlayer {
 
             setInteraction(.speedBoost, active: false)
 
-            #if os(iOS)
-            cancelTapGesture()
-            panHandlingAction = nil
-            #endif
-
             fitVideo()
         }
 
         private func playbackRequestStatusDidChange(_ status: MediaSession.PlaybackRequestStatus) {
-            #if os(tvOS)
             if status == .paused, presentation == .hidden {
                 showControls()
             }
-            #endif
 
             refreshAutoDismiss()
         }
@@ -630,11 +574,6 @@ extension VideoPlayer {
             sessionObservations.removeAll()
             cancelScrub()
             timer.stop()
-
-            #if os(iOS)
-            cancelTapGesture()
-            panHandlingAction = nil
-            #endif
 
             mediaSession = nil
             hiddenPlaybackSeconds = .zero
@@ -720,33 +659,18 @@ extension VideoPlayer {
                   mediaSession?.activity == nil,
                   mediaSession?.playbackRequestStatus != .paused else { return false }
 
-            #if os(iOS)
-            // With an assistive technology, the controls are dismissed by
-            // resting focus on the video, so they must not fade while being read.
-            let isAssistiveTechnologyRunning = UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning
-            guard !isAssistiveTechnologyRunning || isAccessibilityFocusOnVideo else { return false }
-
-            #endif
-
-            #if os(tvOS)
             // Menus take focus out of the player, including nested system menus.
             // Resume the countdown only after focus returns to our controls.
             guard !isPresentingCloseConfirmation,
                   !isFocusOutsidePlayer
             else { return false }
 
-            #endif
-
             return true
         }
 
         private var autoDismissInterval: TimeInterval {
-            #if os(tvOS)
             // Short interval for progress only
             presentation == .progress ? 2 : 10
-            #else
-            5
-            #endif
         }
 
         func refreshAutoDismiss() {
@@ -758,13 +682,6 @@ extension VideoPlayer {
         }
 
         private func transition(to presentation: Presentation) {
-            #if os(iOS)
-            // A presentation change outside the tap handler ends the tap sequence.
-            if self.presentation != presentation {
-                lastTapLocation = nil
-            }
-            #endif
-
             if case .supplement = presentation {
                 resetZoom()
             }
@@ -780,21 +697,17 @@ extension VideoPlayer {
                 guestSupplement = nil
             }
 
-            #if os(tvOS)
             if selectedSupplementID != previousSupplementID {
                 pendingSupplementFocusID = singleSupplement?.id == selectedSupplementID ? selectedSupplementID : nil
             }
-            #endif
 
             if wasPresentingSupplement || isPresentingSupplement {
                 containerView?.presentSupplementContainer(isPresentingSupplement)
             }
 
-            #if os(tvOS)
             if isPresentingProgress, !wasPresentingProgress {
                 focusPlaybackControls()
             }
-            #endif
 
             refreshAutoDismiss()
         }

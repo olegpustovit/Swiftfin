@@ -23,28 +23,6 @@ struct VideoPlayer: View {
 
     let mediaSession: MediaSession
 
-    #if os(iOS)
-    @ContentBuilder
-    private var remotePlaybackBody: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "tv")
-                .font(.system(size: 56))
-
-            // swiftlint:disable:next nested_l10n
-            Text(L10n.castingTo(mediaSession.player?.displayTitle ?? L10n.unknown))
-                .font(.title2)
-
-            if mediaSession.state == .playback, !mediaSession.playbackState.isReady {
-                Text(L10n.castConnectionSuspended)
-                    .font(.callout)
-            }
-        }
-        .foregroundStyle(.white)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.black)
-    }
-    #endif
-
     @ContentBuilder
     var body: some View {
         Container(
@@ -58,12 +36,6 @@ struct VideoPlayer: View {
                     .accessibilityHidden(true)
                     .eraseToAnyView()
             }
-
-            #if os(iOS)
-            if mediaSession.isRemotePlayback {
-                return remotePlaybackBody.eraseToAnyView()
-            }
-            #endif
 
             return Color.black.eraseToAnyView()
         } playbackControls: {

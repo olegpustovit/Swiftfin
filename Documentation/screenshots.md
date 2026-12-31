@@ -1,17 +1,9 @@
-# Screenshots
+# Apple TV screenshots
 
-## Setup
+Install `oxipng` with Homebrew, then run:
 
-```bash
-brew install oxipng artemnovichkov/tap/hinge
+```sh
+bundle exec fastlane screenshotsLane platform:tvOS
 ```
 
-## Generate screenshots
-
-```bash
-bundle exec fastlane screenshots
-```
-
-## Lockfile
-
-See [Profiles.json](../Tools/Screenshots/Profiles.json) for devices, screenshot sizes, and runtime versions/builds.
+The supported Apple TV device, screenshot sizes and pinned runtime are defined in [Profiles.json](../Tools/Screenshots/Profiles.json). The capture workflow uses the `Swiftfin tvOS` scheme.

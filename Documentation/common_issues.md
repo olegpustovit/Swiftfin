@@ -67,9 +67,9 @@ Automatic discovery uses UDP broadcast on port `7359` and this port cannot be ch
 
 Swiftfin can't reach the server but a browser on the same device can. Common causes:
 
-- **Local Network permission is off.** Enable it in iOS Settings > Swiftfin.
+- **Local Network permission is off.** Check Swiftfin’s local-network access in the Apple TV system settings.
 - **Reverse Proxy or Custom Headers**, which Swiftfin does not currently support. See [Reverse Proxies](#reverse-proxies).
-- **Stale iOS network cache**, usually after changing networks or during server maintenance. Restarting your device should be your first step in resolving this issue.
+- **Stale device network cache**, usually after changing networks or during server maintenance. Restarting your device should be your first step in resolving this issue.
 
 If the issue persists, please reach out with an issue and include your logs from Swiftfin found at *Settings > Logs*. If you are unable to login, these logs can be found at *Settings > Advanced > Logs*.
 
